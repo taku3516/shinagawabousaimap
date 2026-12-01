@@ -1,0 +1,61 @@
+import type { DisasterLayer } from '../core/types';
+import { FireSpreadLayer } from './FireSpreadLayer';
+import { LiquefactionLayer } from './LiquefactionLayer';
+import { ChochomokuBorderLayer } from './base/ChochomokuBorderLayer';
+import { ChokaiBorderLayer } from './base/ChokaiBorderLayer';
+import { PlateauBuildingLayer } from './base/PlateauBuildingLayer';
+import { PlateauInfra3DLayer } from './base/PlateauInfra3DLayer';
+import { PlateauUrbanPlanMvtLayer } from './base/PlateauUrbanPlanMvtLayer';
+import { ShinagawaBorderLayer } from './base/ShinagawaBorderLayer';
+import { EmergencyRouteLayer } from './earthquake/EmergencyRouteLayer';
+import { SeismicIntensityLayer } from './earthquake/SeismicIntensityLayer';
+import { ParkLayer } from './facility/ParkLayer';
+import { ShelterLayer } from './facility/ShelterLayer';
+import { TransitLandmarkLayer } from './facility/TransitLandmarkLayer';
+import { LandslideHazardLayer } from './landslide/LandslideHazardLayer';
+import { Flood3DLayer } from './water/Flood3DLayer';
+import { FloodDurationLayer } from './water/FloodDurationLayer';
+import { HighTide3DLayer } from './water/HighTide3DLayer';
+
+/**
+ * 災害・都市レイヤー登録レジストリ（プラグイン方式）
+ *
+ * 【拡張方法】
+ * 新しい災害レイヤー（例: 液状化、火災延焼、リアルタイム河川水位センサー等）を追加したい場合は、
+ * 1. `DisasterLayer` インターフェースを実装したクラスを `src/layers/<category>/` に1ファイル作成
+ * 2. 下記の `createDefaultLayers()` 配列に `new YourNewLayer()` を1行追加
+ * これだけでサイドバーUI・動的コントロール・凡例・Cesiumライフサイクル管理に自動統合されます。
+ *
+ * 【削除・無効化方法】
+ * 不要なレイヤーはこの配列から該当行をコメントアウトまたは削除するだけでアプリ全体から綺麗に外せます。
+ */
+export function createDefaultLayers(): DisasterLayer[] {
+  return [
+    // 水害（洪水・高潮・浸水継続時間：すべて公式実データ）
+    new Flood3DLayer(),
+    new HighTide3DLayer(),
+    new FloodDurationLayer(),
+
+    // 地震・想定震度・液状化・火災延焼・緊急輸送（すべて公式実データ）
+    new SeismicIntensityLayer(),
+    new LiquefactionLayer(),
+    new FireSpreadLayer(),
+    new EmergencyRouteLayer(),
+
+    // 土砂災害
+    new LandslideHazardLayer(),
+
+    // 避難所・公園・鉄道・防災拠点
+    new ShelterLayer(),
+    new ParkLayer(),
+    new TransitLandmarkLayer(),
+
+    // 都市モデル・インフラ・都市計画・行政界・地域境界（ベース）
+    new PlateauBuildingLayer(),
+    new PlateauInfra3DLayer(),
+    new PlateauUrbanPlanMvtLayer(),
+    new ShinagawaBorderLayer(),
+    new ChochomokuBorderLayer(),
+    new ChokaiBorderLayer(),
+  ];
+}
