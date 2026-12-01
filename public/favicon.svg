@@ -1,11 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0284c7"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
+    <linearGradient id="dadsBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0017C1"/>
+      <stop offset="55%" stop-color="#0014A8"/>
+      <stop offset="100%" stop-color="#000D73"/>
+    </linearGradient>
+    <linearGradient id="accentGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3460FB" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#0017C1" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#g)"/>
-  <path d="M32 12 L50 20 V34 C50 45 42 52 32 56 C22 52 14 45 14 34 V20 Z" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
-  <circle cx="32" cy="33" r="5" fill="#ffffff"/>
+  <rect width="512" height="512" rx="112" fill="url(#dadsBlue)"/>
+  <rect width="512" height="256" rx="112" fill="url(#accentGlow)"/>
+  <!-- グリッド表現（3Dマップ＆ダッシュボード） -->
+  <g stroke="#7096F8" stroke-opacity="0.22" stroke-width="4" fill="none">
+    <path d="M96 368 L256 428 L416 368"/>
+    <path d="M132 332 L256 380 L380 332"/>
+  </g>
+  <!-- 防災シールド -->
+  <path d="M256 88 L392 144 V254 C392 338 334 398 256 428 C178 398 120 338 120 254 V144 Z"
+        fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linejoin="round"/>
+  <!-- 3Dマップピン / 拠点シンボル -->
+  <path d="M256 172 C222 172 196 198 196 232 C196 276 256 334 256 334 C256 334 316 276 316 232 C316 198 290 172 256 172 Z"
+        fill="#FFFFFF"/>
+  <circle cx="256" cy="230" r="24" fill="#0017C1"/>
 </svg>

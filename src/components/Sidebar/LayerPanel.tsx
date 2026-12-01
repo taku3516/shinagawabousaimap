@@ -74,7 +74,7 @@ function loadInitialCollapsed(): boolean {
   try {
     const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
     if (saved !== null) return saved === 'true';
-    return window.innerWidth <= 640;
+    return window.innerWidth <= 768;
   } catch {
     return false;
   }
