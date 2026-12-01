@@ -260,6 +260,15 @@ export function LayerPanel({
       className="layer-sidebar"
       aria-label="品川区 3D防災マップ メニュー・レイヤー管理パネル"
     >
+      <button
+        type="button"
+        className="sidebar-sheet-handle"
+        onClick={() => updateCollapsed(true)}
+        aria-label="パネルを閉じる"
+      >
+        <span className="sidebar-sheet-handle-bar" />
+      </button>
+
       <div className="sidebar-brand-bar">
         <div className="sidebar-brand-info">
           <div className="brand-logo brand-logo-sm">

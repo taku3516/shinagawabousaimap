@@ -163,6 +163,10 @@ a:focus-visible {
   flex-shrink: 0;
 }
 
+.sidebar-sheet-handle {
+  display: none;
+}
+
 .sidebar-brand-bar {
   display: flex;
   align-items: center;
@@ -1778,127 +1782,356 @@ a:focus-visible {
     bottom: 0;
     width: 100%;
     max-width: none;
-    height: min(76dvh, 640px);
+    height: min(82dvh, 720px);
     z-index: 22;
-    border-radius: 18px 18px 0 0;
+    border-radius: 20px 20px 0 0;
     border-left: none;
     border-right: none;
     border-bottom: none;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    box-shadow: 0 -8px 32px rgba(0, 17, 143, 0.18);
+    box-shadow: 0 -10px 34px rgba(0, 17, 143, 0.2);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
-  .layer-sidebar::before {
-    content: '';
-    display: block;
-    width: 40px;
-    height: 4px;
-    border-radius: 999px;
-    background: #c5cde0;
-    margin: 7px auto 2px;
+  /* シート上部のタップで閉じられるハンドルバー */
+  .sidebar-sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px 0 6px;
+    border: none;
+    background: #ffffff;
+    cursor: pointer;
+    position: sticky;
+    top: 0;
+    z-index: 4;
     flex-shrink: 0;
   }
 
-  .sidebar-brand-bar {
-    padding: 8px 14px 9px;
+  .sidebar-sheet-handle-bar {
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: #c2cbe0;
   }
 
+  .sidebar-brand-bar {
+    position: sticky;
+    top: 21px;
+    z-index: 4;
+    padding: 6px 14px 10px;
+    flex-shrink: 0;
+  }
+
+  .sidebar-brand-text h1 {
+    font-size: 16px;
+  }
+
+  .sidebar-brand-text .brand-sub {
+    font-size: 11px;
+  }
+
+  /* モードタブ（レイヤー / マイピン）も上部固定 */
+  .sidebar-header {
+    position: sticky;
+    top: 71px;
+    z-index: 3;
+    padding: 8px 14px;
+    flex-shrink: 0;
+  }
+
+  /* 折りたたみ時は上部幅いっぱいの押しやすいピル型バーに */
   .sidebar-reopen-btn {
-    top: calc(10px + env(safe-area-inset-top, 0px));
-    left: 10px;
-    max-width: calc(100vw - 20px);
-    min-height: 44px;
-    padding: 9px 14px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    justify-content: space-between;
+    min-height: 46px;
+    padding: 9px 13px;
     font-size: 13px;
-    border-radius: 999px;
+    border-radius: 14px;
   }
 
   .sidebar-reopen-btn span {
+    flex: 1;
+    text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* タップターゲットを最低 38〜44px 確保＆iOS Safari の入力ズームを防止 */
-  .icon-btn {
-    width: 36px;
-    height: 36px;
+  /* 視点・地図セレクトは1列フル幅にして文字切れゼロ＆iOS自動ズーム防止 */
+  .sidebar-map-controls {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 10px 14px;
+    flex-shrink: 0;
   }
 
-  .mode-tab {
-    min-height: 38px;
-    font-size: 13px;
+  .sidebar-select-wrap {
+    padding: 9px 12px;
+    min-height: 44px;
+    border-radius: 9px;
   }
 
-  .sidebar-search input,
   .sidebar-select-wrap select,
+  .sidebar-search input,
   .control-select select,
   .pin-field input[type='text'] {
     font-size: 16px;
   }
 
-  .sidebar-select-wrap {
-    padding: 7px 9px;
-    min-height: 40px;
+  /* リストは親のボトムシート全体と一緒にスムーズスクロール */
+  .layer-list {
+    flex: none;
+    overflow-y: visible;
+    padding: 10px 14px 20px;
+    gap: 10px;
+  }
+
+  .mypins-panel {
+    flex: none;
+  }
+
+  /* タップターゲットを最低 40〜44px 確保＆文字サイズを読みやすく拡大 */
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mode-tab {
+    min-height: 42px;
+    font-size: 14px;
+  }
+
+  .sidebar-search {
+    padding: 10px 14px 8px;
+  }
+
+  .sidebar-search .search-icon {
+    left: 26px;
+  }
+
+  .sidebar-search input {
+    padding: 10px 12px 10px 36px;
+    border-radius: 9px;
+  }
+
+  .category-tabs {
+    padding: 8px 14px 10px;
+    gap: 7px;
   }
 
   .cat-tab {
-    padding: 7px 12px;
-    font-size: 12.5px;
-  }
-
-  .bulk-action-btn {
-    min-height: 38px;
-    font-size: 12px;
-  }
-
-  .layer-card-header {
-    padding: 12px 12px 12px 8px;
-  }
-
-  .layer-name {
+    padding: 8px 14px;
     font-size: 13.5px;
   }
 
+  .layer-bulk-actions {
+    padding: 9px 14px;
+    gap: 7px;
+  }
+
+  .bulk-action-group {
+    gap: 8px;
+  }
+
+  .bulk-action-btn {
+    min-height: 42px;
+    font-size: 13px;
+    border-radius: 8px;
+  }
+
+  /* レイヤーカードの文字サイズ・余白を読みやすく調整 */
+  .layer-card {
+    border-radius: 12px;
+  }
+
+  .layer-card-header {
+    padding: 13px 12px 13px 10px;
+    gap: 8px;
+  }
+
+  .layer-expand-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .layer-name {
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+
+  .layer-badge-row {
+    margin-top: 6px;
+    gap: 6px;
+  }
+
+  .layer-category-badge,
+  .reliability-badge {
+    font-size: 11.5px;
+    padding: 2px 8px;
+  }
+
+  .layer-description {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .control-row {
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  /* スライダーつまみを指で操作しやすいサイズに拡大 */
+  .control-slider input[type='range'] {
+    height: 28px;
+  }
+
+  .control-slider input[type='range']::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .legend-title {
+    font-size: 12px;
+  }
+
+  .legend-item {
+    font-size: 12.5px;
+    gap: 8px;
+  }
+
+  .legend-swatch {
+    width: 15px;
+    height: 15px;
+  }
+
+  .provenance-link,
+  .provenance-title {
+    font-size: 12.5px;
+  }
+
+  .provenance-note {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+
   .switch-wrap {
-    width: 44px;
-    height: 26px;
+    width: 48px;
+    height: 28px;
   }
 
   .switch-slider::before {
-    height: 20px;
-    width: 20px;
+    height: 22px;
+    width: 22px;
   }
 
   .switch-wrap input:checked + .switch-slider::before {
-    transform: translateX(18px);
+    transform: translateX(20px);
+  }
+
+  /* マイピンパネルのスマホ最適化 */
+  .mypins-toolbar {
+    padding: 10px 14px 8px;
+  }
+
+  .pin-visibility-controls {
+    padding: 8px 14px 10px;
+    gap: 8px;
   }
 
   .pin-mode-btn,
   .pin-master-toggle-btn,
   .ground-view-btn {
-    min-height: 44px;
-    font-size: 13.5px;
+    min-height: 46px;
+    font-size: 14px;
+    border-radius: 9px;
+  }
+
+  .pin-tag-section-hint {
+    padding: 8px 14px 0;
+    font-size: 11.5px;
   }
 
   .pin-tag-pill-label {
-    padding: 6px 8px 6px 10px;
-    font-size: 12px;
+    padding: 7px 10px 7px 12px;
+    font-size: 13px;
   }
 
   .pin-tag-pill-eye {
-    padding: 6px 10px 6px 7px;
+    padding: 7px 11px 7px 8px;
   }
 
-  /* 地物インスペクタもボトムシート化 */
+  /* マイピンカードはスマホで上下2段にして文字幅を確保＆アクションを押しやすく */
+  .pin-list-card {
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 13px;
+    border-radius: 12px;
+  }
+
+  .pin-list-main {
+    width: 100%;
+  }
+
+  .pin-list-name {
+    font-size: 14.5px;
+  }
+
+  .pin-tag-badge,
+  .pin-hidden-badge {
+    font-size: 11.5px;
+    padding: 2px 7px;
+  }
+
+  .pin-list-note {
+    font-size: 12.5px;
+  }
+
+  .pin-list-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .pin-list-actions .icon-btn {
+    width: 100%;
+    height: 38px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+  }
+
+  /* 地物インスペクタもボトムシート化＆読みやすい文字サイズに */
   .feature-inspector {
     top: auto;
     left: 8px;
     right: 8px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     width: auto;
-    max-height: 52dvh;
+    max-height: 56dvh;
+    z-index: 23;
     border-radius: 16px;
+  }
+
+  .inspector-header h3 {
+    font-size: 15px;
+  }
+
+  .inspector-subtitle {
+    font-size: 12.5px;
+  }
+
+  .inspector-prop-row {
+    grid-template-columns: 100px 1fr;
+    font-size: 13px;
   }
 
   /* 標高ポップアップを画面端見切れ防止で下部中央に固定 */
@@ -1910,19 +2143,33 @@ a:focus-visible {
     width: auto;
     max-width: 420px;
     margin: 0 auto;
+    padding: 13px 15px;
+  }
+
+  .elevation-number {
+    font-size: 28px;
+  }
+
+  .elevation-hint {
+    font-size: 13px;
+  }
+
+  .elevation-pin-btn {
+    min-height: 42px;
+    font-size: 13.5px;
   }
 
   /* 右下の現在地＆ピンボタンを押しやすいサイズに */
   .map-floating-controls {
     right: 14px;
     bottom: calc(36px + env(safe-area-inset-bottom, 0px));
-    gap: 10px;
+    gap: 12px;
   }
 
   .floating-circle-btn,
   .locate-me-btn {
-    width: 50px;
-    height: 50px;
+    width: 52px;
+    height: 52px;
   }
 
   .locate-toast {
@@ -1930,6 +2177,7 @@ a:focus-visible {
     white-space: normal;
     text-align: right;
     border-radius: 12px;
+    font-size: 13px;
   }
 
   .camera-hint-pill {
@@ -1937,7 +2185,16 @@ a:focus-visible {
   }
 
   .modal-card {
-    padding: 16px;
+    padding: 18px 16px;
     border-radius: 14px;
+  }
+
+  .modal-lead,
+  .ref-note {
+    font-size: 13px;
+  }
+
+  .ref-title {
+    font-size: 14px;
   }
 }
