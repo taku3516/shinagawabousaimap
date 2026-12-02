@@ -22,6 +22,36 @@ interface ChokaiDirectoryPanelProps {
   onDiagnoseChokai: (record: ChokaiRecord) => void;
 }
 
+/**
+ * 品川区公式の5地区・13地域センター並び順
+ */
+const OFFICIAL_REGION_ORDER: readonly string[] = [
+  '品川第一地域',
+  '品川第二地域',
+  '大崎第一地域',
+  '大崎第二地域',
+  '大井第一地域',
+  '大井第二地域',
+  '大井第三地域',
+  '荏原第一地域',
+  '荏原第二地域',
+  '荏原第三地域',
+  '荏原第四地域',
+  '荏原第五地域',
+  '八潮地域',
+];
+
+function getRegionOrderIndex(region: string): number {
+  const idx = OFFICIAL_REGION_ORDER.indexOf(region);
+  return idx >= 0 ? idx : OFFICIAL_REGION_ORDER.length + 1;
+}
+
+function getOfficialPortalId(url?: string): number {
+  if (!url) return Number.MAX_SAFE_INTEGER;
+  const m = url.match(/\/(\d+)\/?$/);
+  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+}
+
 let cachedRecords: ChokaiRecord[] | null = null;
 
 export function ChokaiDirectoryPanel({
@@ -70,7 +100,20 @@ export function ChokaiDirectoryPanel({
               latitude: lat,
             });
           }
-          list.sort((a, b) => a.region.localeCompare(b.region, 'ja') || a.name.localeCompare(b.name, 'ja'));
+          // 品川区公式の13地域順 → 公式ポータル掲載順（ID昇順）→ 町会名順で整列
+          list.sort((a, b) => {
+            const regDiff =
+              getRegionOrderIndex(a.region) - getRegionOrderIndex(b.region);
+            if (regDiff !== 0) return regDiff;
+            const aUnreg = a.name.includes('未登録') ? 1 : 0;
+            const bUnreg = b.name.includes('未登録') ? 1 : 0;
+            if (aUnreg !== bUnreg) return aUnreg - bUnreg;
+            const idDiff =
+              getOfficialPortalId(a.officialUrl) -
+              getOfficialPortalId(b.officialUrl);
+            if (idDiff !== 0) return idDiff;
+            return a.name.localeCompare(b.name, 'ja');
+          });
           cachedRecords = list;
           setRecords(list);
           setLoading(false);
@@ -85,13 +128,8 @@ export function ChokaiDirectoryPanel({
   }, []);
 
   const regions = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of records) {
-      if (r.region && !r.region.includes('周辺')) {
-        set.add(r.region);
-      }
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+    const present = new Set(records.map((r) => r.region));
+    return OFFICIAL_REGION_ORDER.filter((reg) => present.has(reg));
   }, [records]);
 
   const filtered = useMemo(() => {

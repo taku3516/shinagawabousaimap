@@ -3,6 +3,7 @@ import { FireSpreadLayer } from './FireSpreadLayer';
 import { LiquefactionLayer } from './LiquefactionLayer';
 import { ChochomokuBorderLayer } from './base/ChochomokuBorderLayer';
 import { ChokaiBorderLayer } from './base/ChokaiBorderLayer';
+import { FiveDistrictsLayer } from './base/FiveDistrictsLayer';
 import { PlateauBuildingLayer } from './base/PlateauBuildingLayer';
 import { PlateauInfra3DLayer } from './base/PlateauInfra3DLayer';
 import { PlateauUrbanPlanMvtLayer } from './base/PlateauUrbanPlanMvtLayer';
@@ -55,6 +56,7 @@ export function createDefaultLayers(): DisasterLayer[] {
     new PlateauInfra3DLayer(),
     new PlateauUrbanPlanMvtLayer(),
     new ShinagawaBorderLayer(),
+    new FiveDistrictsLayer(),
     new ChochomokuBorderLayer(),
     new ChokaiBorderLayer(),
   ];
