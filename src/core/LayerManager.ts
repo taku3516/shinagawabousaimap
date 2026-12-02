@@ -325,6 +325,28 @@ export class LayerManager {
   }
 
   /**
+   * 災害シナリオプリセットを一括適用（ローカル保存＆クラウド同期通知付き）
+   */
+  async applyScenarioPreset(
+    enabledLayerIds: string[],
+    paramOverrides?: Record<string, Record<string, unknown>>
+  ): Promise<void> {
+    const enabledSet = new Set(enabledLayerIds);
+    const enabled: Record<string, boolean> = {};
+    const params: Record<string, Record<string, unknown>> = {};
+
+    for (const [id, st] of this.states.entries()) {
+      enabled[id] = enabledSet.has(id);
+      params[id] = paramOverrides?.[id]
+        ? { ...st.params, ...paramOverrides[id] }
+        : { ...st.params };
+    }
+
+    await this.applyExternalPrefs({ enabled, params });
+    this.notifyPrefsChange();
+  }
+
+  /**
    * 全レイヤーのクリーンアップ（アンマウント時）
    */
   destroyAll(): void {

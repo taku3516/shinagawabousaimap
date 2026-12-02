@@ -1,6 +1,6 @@
 import * as Cesium from 'cesium';
 import type { User } from 'firebase/auth';
-import { Loader2, LocateFixed, MapPin, MapPinOff } from 'lucide-react';
+import { Loader2, LocateFixed, MapPin, MapPinOff, Ruler } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapCanvas, type MapClickLocation } from './components/MapCanvas';
 import { ReferenceModal } from './components/ReferenceModal';
@@ -9,8 +9,13 @@ import type { PendingPinCoords } from './components/Sidebar/MyPinsPanel';
 import { ElevationPopup } from './components/Toolbar/ElevationPopup';
 import { FeatureInspector } from './components/Toolbar/FeatureInspector';
 import { HazardDiagnosisCard } from './components/Toolbar/HazardDiagnosisCard';
+import { MeasurePanel } from './components/Toolbar/MeasurePanel';
 import { MiniLegend } from './components/Toolbar/MiniLegend';
-import { BASE_MAP_OPTIONS, CAMERA_PRESETS } from './config/appConfig';
+import {
+  BASE_MAP_OPTIONS,
+  CAMERA_PRESETS,
+  type ScenarioPreset,
+} from './config/appConfig';
 import { LayerManager } from './core/LayerManager';
 import {
   CurrentLocationRenderer,
@@ -22,6 +27,8 @@ import {
   type HazardDiagnosisReport,
   type NearestShelter,
 } from './core/hazardDiagnosisService';
+import { MeasureRenderer, type MeasurePoint } from './core/measureRenderer';
+import { buildShareUrl, parseShareUrlParams } from './core/shareUrl';
 import { ShelterGuideRenderer } from './core/shelterGuideRenderer';
 import {
   isFirebaseConfigured,
@@ -79,9 +86,11 @@ export function App() {
   const shelterGuideRef = useRef<ShelterGuideRenderer>(
     new ShelterGuideRenderer()
   );
+  const measureRendererRef = useRef<MeasureRenderer>(new MeasureRenderer());
   const elevationAbortRef = useRef<AbortController | null>(null);
   const diagnosisAbortRef = useRef<AbortController | null>(null);
   const locateToastTimerRef = useRef<number | null>(null);
+  const sharedViewAppliedRef = useRef(false);
 
   const [layerStates, setLayerStates] = useState<LayerRuntimeState[]>(() =>
     layerManager.getStates()
@@ -101,6 +110,17 @@ export function App() {
   const [diagnosisReport, setDiagnosisReport] =
     useState<HazardDiagnosisReport | null>(null);
   const [shelterGuideVisible, setShelterGuideVisible] = useState(false);
+
+  // 2点間の距離・標高差計測状態
+  const [isMeasureMode, setIsMeasureMode] = useState(false);
+  const [measurePointA, setMeasurePointA] = useState<MeasurePoint | null>(null);
+  const [measurePointB, setMeasurePointB] = useState<MeasurePoint | null>(null);
+  const isMeasureModeRef = useRef(isMeasureMode);
+  isMeasureModeRef.current = isMeasureMode;
+  const measurePointARef = useRef(measurePointA);
+  measurePointARef.current = measurePointA;
+  const measurePointBRef = useRef(measurePointB);
+  measurePointBRef.current = measurePointB;
 
   // 現在地ボタン状態
   const [isLocating, setIsLocating] = useState(false);
@@ -344,8 +364,20 @@ export function App() {
       }
       locationRendererRef.current.clear(viewerRef.current);
       shelterGuideRef.current.clear(viewerRef.current);
+      measureRendererRef.current.clear(viewerRef.current);
     };
   }, []);
+
+  // 計測点の変更を Cesium 3D マーカー＆ラインへ同期
+  useEffect(() => {
+    if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+      measureRendererRef.current.sync(
+        viewerRef.current,
+        measurePointA,
+        measurePointB
+      );
+    }
+  }, [measurePointA, measurePointB]);
 
   const showLocateToast = useCallback((toast: LocateToast) => {
     setLocateToast(toast);
@@ -423,9 +455,102 @@ export function App() {
     );
   }, [showLocateToast]);
 
-  const handleViewerReady = useCallback((viewer: Cesium.Viewer) => {
-    viewerRef.current = viewer;
-    pinRendererRef.current.sync(viewer, visibleUserPinsRef.current);
+  const handleViewerReady = useCallback(
+    (viewer: Cesium.Viewer) => {
+      viewerRef.current = viewer;
+      pinRendererRef.current.sync(viewer, visibleUserPinsRef.current);
+
+      // URL共有パラメータがあれば視点と表示レイヤーを自動復元
+      if (!sharedViewAppliedRef.current) {
+        sharedViewAppliedRef.current = true;
+        const shared = parseShareUrlParams();
+        if (shared) {
+          if (shared.layers && shared.layers.length > 0) {
+            void layerManager.applyScenarioPreset(shared.layers);
+          }
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(
+              shared.lon,
+              shared.lat,
+              shared.height
+            ),
+            orientation: {
+              heading: Cesium.Math.toRadians(shared.headingDeg),
+              pitch: Cesium.Math.toRadians(shared.pitchDeg),
+              roll: 0,
+            },
+            duration: 1.2,
+          });
+        }
+      }
+    },
+    [layerManager]
+  );
+
+  const handleApplyScenarioPreset = useCallback(
+    (preset: ScenarioPreset) => {
+      void layerManager.applyScenarioPreset(
+        preset.enabledLayerIds,
+        preset.paramOverrides
+      );
+      showLocateToast({
+        text: `「${preset.label}」おすすめ表示に切り替えました`,
+        tone: 'info',
+      });
+    },
+    [layerManager, showLocateToast]
+  );
+
+  const handleShareView = useCallback(() => {
+    const enabledIds = layerStates
+      .filter((s) => s.enabled)
+      .map((s) => s.id);
+    const shareUrl = buildShareUrl(viewerRef.current, enabledIds);
+
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (isMobile && typeof navigator.share === 'function') {
+      void navigator
+        .share({
+          title: '品川区 3D防災マップ',
+          text: '品川区3D防災マップの現在の視点を共有します',
+          url: shareUrl,
+        })
+        .catch(() => {});
+      return;
+    }
+
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(shareUrl)
+        .then(() => {
+          showLocateToast({
+            text: '現在の視点とレイヤーの共有リンクをコピーしました',
+            tone: 'info',
+          });
+        })
+        .catch(() => {
+          showLocateToast({
+            text: 'クリップボードへのコピーに失敗しました',
+            tone: 'error',
+          });
+        });
+    } else {
+      window.prompt('共有リンクをコピーしてください:', shareUrl);
+    }
+  }, [layerStates, showLocateToast]);
+
+  const handleToggleMeasureMode = useCallback(() => {
+    setIsMeasureMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setIsPinPlacementMode(false);
+        setClickedElevation(null);
+      } else {
+        setMeasurePointA(null);
+        setMeasurePointB(null);
+      }
+      return next;
+    });
   }, []);
 
   const handleToggleLayer = useCallback(
@@ -476,6 +601,62 @@ export function App() {
   }, []);
 
   const handleMapClickLocation = useCallback((loc: MapClickLocation | null) => {
+    // 2点間の距離・標高差計測モード中
+    if (isMeasureModeRef.current && loc) {
+      const pt: MeasurePoint = {
+        longitude: loc.longitude,
+        latitude: loc.latitude,
+        elevationMeters: null,
+        loadingElevation: true,
+      };
+      if (!measurePointARef.current || measurePointBRef.current) {
+        setMeasurePointA(pt);
+        setMeasurePointB(null);
+        void fetchElevationAt(loc.longitude, loc.latitude)
+          .then((res) => {
+            setMeasurePointA((curr) =>
+              curr &&
+              curr.longitude === loc.longitude &&
+              curr.latitude === loc.latitude
+                ? {
+                    ...curr,
+                    elevationMeters: res.elevationMeters,
+                    loadingElevation: false,
+                  }
+                : curr
+            );
+          })
+          .catch(() => {
+            setMeasurePointA((curr) =>
+              curr ? { ...curr, loadingElevation: false } : curr
+            );
+          });
+      } else {
+        setMeasurePointB(pt);
+        void fetchElevationAt(loc.longitude, loc.latitude)
+          .then((res) => {
+            setMeasurePointB((curr) =>
+              curr &&
+              curr.longitude === loc.longitude &&
+              curr.latitude === loc.latitude
+                ? {
+                    ...curr,
+                    elevationMeters: res.elevationMeters,
+                    loadingElevation: false,
+                  }
+                : curr
+            );
+          })
+          .catch(() => {
+            setMeasurePointB((curr) =>
+              curr ? { ...curr, loadingElevation: false } : curr
+            );
+          });
+      }
+      setClickedElevation(null);
+      return;
+    }
+
     // マイピン配置モード中はクリック座標をピン作成フォームへ渡す
     if (isPinPlacementModeRef.current && loc) {
       setPendingPinCoords({
@@ -783,7 +964,11 @@ export function App() {
   }, [activePresetId]);
 
   return (
-    <div className={`app-shell ${isPinPlacementMode ? 'is-pin-mode' : ''}`}>
+    <div
+      className={`app-shell ${
+        isPinPlacementMode || isMeasureMode ? 'is-pin-mode' : ''
+      }`}
+    >
       <MapCanvas
         layerManager={layerManager}
         onViewerReady={handleViewerReady}
@@ -808,6 +993,8 @@ export function App() {
         pendingPinCoords={pendingPinCoords}
         onSelectPreset={handleSelectPreset}
         onSelectBaseMap={handleSelectBaseMap}
+        onApplyScenarioPreset={handleApplyScenarioPreset}
+        onShareView={handleShareView}
         onOpenReferences={() => setShowReferences(true)}
         onToggle={handleToggleLayer}
         onSetManyEnabled={handleSetManyLayersEnabled}
@@ -839,6 +1026,7 @@ export function App() {
       <HazardDiagnosisCard
         loading={diagnosisLoading}
         report={diagnosisReport}
+        pins={userPins}
         guideVisible={shelterGuideVisible}
         onToggleGuide={handleToggleShelterGuide}
         onFocusShelter={handleFocusShelter}
@@ -846,6 +1034,21 @@ export function App() {
           handleFlyToGroundView(s.longitude, s.latitude)
         }
         onClose={handleCloseDiagnosis}
+      />
+
+      <MeasurePanel
+        active={isMeasureMode}
+        pointA={measurePointA}
+        pointB={measurePointB}
+        onReset={() => {
+          setMeasurePointA(null);
+          setMeasurePointB(null);
+        }}
+        onClose={() => {
+          setIsMeasureMode(false);
+          setMeasurePointA(null);
+          setMeasurePointB(null);
+        }}
       />
 
       <ElevationPopup
@@ -860,6 +1063,21 @@ export function App() {
       <MiniLegend states={layerStates} />
 
       <div className="map-floating-controls">
+        <button
+          type="button"
+          className={`floating-circle-btn ${
+            isMeasureMode ? 'is-measure-active' : ''
+          }`}
+          onClick={handleToggleMeasureMode}
+          title={
+            isMeasureMode
+              ? '2点計測モードを終了'
+              : '2点間の距離・標高差をチェック'
+          }
+          aria-label="2点間の距離・標高差をチェック"
+        >
+          <Ruler size={19} />
+        </button>
         {lastCurrentLocation && (
           <button
             type="button"

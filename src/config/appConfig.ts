@@ -7,6 +7,62 @@ export const APP_META = {
   municipalityCode: '13109',
 };
 
+export interface ScenarioPreset {
+  id: string;
+  label: string;
+  description: string;
+  enabledLayerIds: string[];
+  paramOverrides?: Record<string, Record<string, unknown>>;
+}
+
+/**
+ * 災害シナリオ別のワンタップおすすめレイヤー構成
+ */
+export const SCENARIO_PRESETS: ScenarioPreset[] = [
+  {
+    id: 'flood',
+    label: '水害・台風',
+    description: '洪水浸水＋継続時間＋3D建物（洪水ランク色分け）＋避難所',
+    enabledLayerIds: [
+      'flood-3d',
+      'flood-duration',
+      'shinagawa-shelters',
+      'plateau-buildings',
+      'shinagawa-border',
+    ],
+    paramOverrides: {
+      'plateau-buildings': { colorMode: 'flood_risk' },
+    },
+  },
+  {
+    id: 'earthquake',
+    label: '直下地震',
+    description: '想定震度＋液状化＋地域危険度＋緊急輸送道路＋避難所',
+    enabledLayerIds: [
+      'seismic-intensity',
+      'liquefaction-risk',
+      'fire-spread-risk',
+      'emergency-route',
+      'shinagawa-shelters',
+      'shinagawa-border',
+    ],
+  },
+  {
+    id: 'hightide',
+    label: '高潮・湾岸',
+    description: '高潮浸水＋3D建物（高潮ランク色分け）＋避難所',
+    enabledLayerIds: [
+      'hightide-3d',
+      'shinagawa-shelters',
+      'plateau-buildings',
+      'shinagawa-border',
+    ],
+    paramOverrides: {
+      'plateau-buildings': { colorMode: 'hightide_risk' },
+    },
+  },
+];
+
 /**
  * カテゴリメタ情報（UIのタブ・バッジ表示順序を定義）
  */

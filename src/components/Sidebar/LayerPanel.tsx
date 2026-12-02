@@ -12,7 +12,9 @@ import {
   PanelLeftOpen,
   RotateCcw,
   Search,
+  Share2,
   ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -20,6 +22,8 @@ import {
   BASE_MAP_OPTIONS,
   CAMERA_PRESETS,
   CATEGORY_META,
+  SCENARIO_PRESETS,
+  type ScenarioPreset,
 } from '../../config/appConfig';
 import type {
   BaseMapOption,
@@ -60,6 +64,8 @@ interface LayerPanelProps {
   pendingPinCoords: PendingPinCoords | null;
   onSelectPreset: (preset: CameraPreset) => void;
   onSelectBaseMap: (option: BaseMapOption) => void;
+  onApplyScenarioPreset: (preset: ScenarioPreset) => void;
+  onShareView: () => void;
   onOpenReferences: () => void;
   onToggle: (id: string, enabled: boolean) => void;
   onSetManyEnabled: (ids: string[], enabled: boolean) => void;
@@ -121,6 +127,8 @@ export function LayerPanel({
   pendingPinCoords,
   onSelectPreset,
   onSelectBaseMap,
+  onApplyScenarioPreset,
+  onShareView,
   onOpenReferences,
   onToggle,
   onSetManyEnabled,
@@ -307,6 +315,15 @@ export function LayerPanel({
           <button
             type="button"
             className="icon-btn"
+            onClick={onShareView}
+            title="今の視点と表示レイヤーをリンクで共有"
+            aria-label="今の画面をリンクで共有"
+          >
+            <Share2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
             onClick={onOpenReferences}
             title="公式情報・出典を表示"
             aria-label="公式情報・出典を表示"
@@ -413,6 +430,26 @@ export function LayerPanel({
 
       {panelMode === 'layers' ? (
         <>
+          <div className="scenario-preset-bar" aria-label="災害シナリオ別おすすめ表示">
+            <div className="scenario-preset-label">
+              <Sparkles size={11} />
+              <span>目的別ワンタップ表示</span>
+            </div>
+            <div className="scenario-preset-grid">
+              {SCENARIO_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="scenario-preset-btn"
+                  onClick={() => onApplyScenarioPreset(preset)}
+                  title={preset.description}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="sidebar-search">
             <Search size={14} className="search-icon" />
             <input

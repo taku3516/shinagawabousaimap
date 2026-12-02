@@ -3,6 +3,7 @@ import {
   Footprints,
   Loader2,
   MapPin,
+  Printer,
   Route,
   ShieldCheck,
   X,
@@ -12,10 +13,12 @@ import {
   type HazardDiagnosisReport,
   type NearestShelter,
 } from '../../core/hazardDiagnosisService';
+import type { UserPin } from '../../core/userPins';
 
 interface HazardDiagnosisCardProps {
   loading: boolean;
   report: HazardDiagnosisReport | null;
+  pins: UserPin[];
   guideVisible: boolean;
   onToggleGuide: () => void;
   onFocusShelter: (shelter: NearestShelter) => void;
@@ -32,6 +35,7 @@ function getRankTone(rank: number): 'high' | 'mid' | 'low' {
 export function HazardDiagnosisCard({
   loading,
   report,
+  pins,
   guideVisible,
   onToggleGuide,
   onFocusShelter,
@@ -40,30 +44,45 @@ export function HazardDiagnosisCard({
 }: HazardDiagnosisCardProps) {
   if (!loading && !report) return null;
 
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
-    <section
-      className="diagnosis-card"
-      aria-label="総合防災カルテ"
-    >
-      <div className="diagnosis-header">
-        <div className="diagnosis-title-group">
-          <ShieldCheck size={18} className="diagnosis-icon" />
-          <div>
-            <h3>総合防災カルテ</h3>
-            <span className="diagnosis-subtitle">
-              {report ? report.targetLabel : '公式データを横断照会中...'}
-            </span>
+    <>
+      <section className="diagnosis-card" aria-label="総合防災カルテ">
+        <div className="diagnosis-header">
+          <div className="diagnosis-title-group">
+            <ShieldCheck size={18} className="diagnosis-icon" />
+            <div>
+              <h3>総合防災カルテ</h3>
+              <span className="diagnosis-subtitle">
+                {report ? report.targetLabel : '公式データを横断照会中...'}
+              </span>
+            </div>
+          </div>
+          <div className="diagnosis-header-actions">
+            {report && (
+              <button
+                type="button"
+                className="diagnosis-print-btn"
+                onClick={handlePrint}
+                title="A4 1枚の防災カードとして印刷・PDF保存"
+              >
+                <Printer size={13} />
+                <span>A4印刷</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onClose}
+              aria-label="防災カルテを閉じる"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onClose}
-          aria-label="防災カルテを閉じる"
-        >
-          <X size={16} />
-        </button>
-      </div>
 
       {loading && !report ? (
         <div className="diagnosis-loading">
@@ -218,6 +237,126 @@ export function HazardDiagnosisCard({
           </div>
         )
       )}
-    </section>
+      </section>
+
+      {/* A4 印刷 / PDF保存専用シート（通常画面では非表示、@media print でのみ出力） */}
+      {report && (
+        <div className="print-sheet-only" aria-hidden="true">
+          <div className="print-sheet-header">
+            <div>
+              <h1>品川区 わが家の防災カルテ（A4保存版）</h1>
+              <p>
+                診断地点: <strong>{report.targetLabel}</strong>（
+                {report.townName ? `品川区 ${report.townName}` : '品川区周辺'} / 緯度{' '}
+                {report.latitude.toFixed(5)}・経度 {report.longitude.toFixed(5)}）
+              </p>
+            </div>
+            <div className="print-sheet-date">
+              作成日: {new Date().toLocaleDateString('ja-JP')}
+            </div>
+          </div>
+
+          <h2>1. 公式データによる災害リスク診断</h2>
+          <table className="print-table">
+            <tbody>
+              <tr>
+                <th>海抜標高（国土地理院 1m DEM）</th>
+                <td>
+                  {report.elevationMeters !== null
+                    ? `${report.elevationMeters.toFixed(1)} m`
+                    : '取得不可'}
+                  {report.elevationHint ? `（${report.elevationHint}）` : ''}
+                </td>
+              </tr>
+              <tr>
+                <th>液状化リスク（東京都 令和7年度版）</th>
+                <td>
+                  {report.liquefaction
+                    ? `${report.liquefaction.label}${
+                        report.liquefaction.pl !== null
+                          ? `（参考PL値: ${report.liquefaction.pl.toFixed(1)}）`
+                          : ''
+                      }`
+                    : '対象メッシュ外'}
+                </td>
+              </tr>
+              <tr>
+                <th>想定震度（東京都 首都直下地震等）</th>
+                <td>
+                  都心南部直下: {formatSeismicClass(report.seismic?.toshinNanbuMax ?? null)} / 大正関東:{' '}
+                  {formatSeismicClass(report.seismic?.taishoKantoMax ?? null)} / 南海トラフ:{' '}
+                  {formatSeismicClass(report.seismic?.nankaiTroughMax ?? null)}
+                </td>
+              </tr>
+              <tr>
+                <th>地域危険度（東京都 第9回測定調査）</th>
+                <td>
+                  {report.regionalRisk
+                    ? `総合ランク ${report.regionalRisk.totalRank}/5（建物倒壊 ${report.regionalRisk.collapseRank}・火災 ${report.regionalRisk.fireRank}・地盤分類: ${report.regionalRisk.groundType}）`
+                    : '品川区町丁目データ外'}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>2. 最寄りの公式避難所 TOP 3</h2>
+          <table className="print-table">
+            <thead>
+              <tr>
+                <th>順位</th>
+                <th>施設名</th>
+                <th>方角・距離（徒歩目安）</th>
+                <th>住所</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.nearestShelters.map((s, idx) => (
+                <tr key={`${s.name}-${idx}`}>
+                  <td>#{idx + 1}</td>
+                  <td>{s.name}</td>
+                  <td>
+                    {s.directionLabel} 約
+                    {s.distanceMeters >= 1000
+                      ? `${(s.distanceMeters / 1000).toFixed(2)}km`
+                      : `${s.distanceMeters}m`}
+                    （徒歩約{Math.max(1, Math.ceil(s.distanceMeters / 70))}分）
+                  </td>
+                  <td>{s.address}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {pins.length > 0 && (
+            <>
+              <h2>3. 登録済みマイピン（家族の集合場所・重要拠点メモ）</h2>
+              <table className="print-table">
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>タグ</th>
+                    <th>メモ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pins.slice(0, 10).map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.name}</td>
+                      <td>{p.tags.join(', ') || 'なし'}</td>
+                      <td>{p.note || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          <p className="print-sheet-footer">
+            出典: 国土交通省 Project PLATEAU（品川区2025年度版）・国土地理院・東京都総務局／都市整備局／建設局 公式オープンデータ。
+            実際の避難時は品川区公式の避難情報・気象情報をご確認ください。
+          </p>
+        </div>
+      )}
+    </>
   );
 }
