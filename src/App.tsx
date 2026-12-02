@@ -1,4 +1,5 @@
 import * as Cesium from 'cesium';
+import type { User } from 'firebase/auth';
 import { Loader2, LocateFixed, MapPin, MapPinOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapCanvas, type MapClickLocation } from './components/MapCanvas';
@@ -14,6 +15,17 @@ import {
   isWithinShinagawaRoughBounds,
 } from './core/currentLocationMarker';
 import { fetchElevationAt } from './core/elevationService';
+import {
+  isFirebaseConfigured,
+  loadCloudSyncState,
+  mergeLocalAndCloudPins,
+  saveCloudSyncState,
+  signInWithGoogle,
+  signOutFromFirebase,
+  subscribeAuthState,
+  subscribeCloudSyncState,
+  type SyncStatus,
+} from './core/firebaseSync';
 import type {
   BaseMapOption,
   CameraPreset,
@@ -76,6 +88,17 @@ export function App() {
   const [isLocating, setIsLocating] = useState(false);
   const [locateToast, setLocateToast] = useState<LocateToast | null>(null);
 
+  // Firebase Google認証・クラウド同期状態
+  const firebaseEnabled = useMemo(() => isFirebaseConfigured(), []);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(firebaseEnabled);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const cloudReadyUidRef = useRef<string | null>(null);
+  const suppressCloudSaveRef = useRef(false);
+  const cloudSaveTimerRef = useRef<number | null>(null);
+
   // マイピン状態
   const [userPins, setUserPins] = useState<UserPin[]>(() => loadUserPins());
   const [pinVisibilityPrefs, setPinVisibilityPrefs] =
@@ -87,6 +110,12 @@ export function App() {
   const isPinPlacementModeRef = useRef(isPinPlacementMode);
   isPinPlacementModeRef.current = isPinPlacementMode;
 
+  const userPinsRef = useRef(userPins);
+  userPinsRef.current = userPins;
+
+  const pinVisibilityPrefsRef = useRef(pinVisibilityPrefs);
+  pinVisibilityPrefsRef.current = pinVisibilityPrefs;
+
   const visibleUserPins = useMemo(
     () =>
       userPins.filter((p) => isPinEffectivelyVisible(p, pinVisibilityPrefs)),
@@ -96,18 +125,193 @@ export function App() {
   const visibleUserPinsRef = useRef(visibleUserPins);
   visibleUserPinsRef.current = visibleUserPins;
 
+  const scheduleCloudSave = useCallback(() => {
+    const uid = cloudReadyUidRef.current;
+    if (!uid || suppressCloudSaveRef.current) return;
+
+    if (cloudSaveTimerRef.current !== null) {
+      window.clearTimeout(cloudSaveTimerRef.current);
+    }
+    setSyncStatus('syncing');
+    cloudSaveTimerRef.current = window.setTimeout(() => {
+      cloudSaveTimerRef.current = null;
+      const activeUid = cloudReadyUidRef.current;
+      if (!activeUid) return;
+      void saveCloudSyncState(activeUid, {
+        pins: userPinsRef.current,
+        pinVisibility: pinVisibilityPrefsRef.current,
+        layers: layerManager.getPrefsSnapshot(),
+      })
+        .then(() => {
+          setSyncStatus('synced');
+          setSyncError(null);
+        })
+        .catch((err: unknown) => {
+          console.error('[FirebaseSync] クラウド保存エラー:', err);
+          setSyncStatus('error');
+          setSyncError(
+            'クラウド保存に失敗しました（Firestoreルールの公開状態を確認してください）'
+          );
+        });
+    }, 350);
+  }, [layerManager]);
+
   useEffect(() => {
     return layerManager.subscribe(setLayerStates);
   }, [layerManager]);
 
-  // ピン配列・表示設定変更時に localStorage 保存＆Cesium 3D表示を同期
+  // レイヤーON/OFF・パラメータ変更時にクラウド同期をスケジュール
+  useEffect(() => {
+    return layerManager.subscribePrefsChange(() => {
+      scheduleCloudSave();
+    });
+  }, [layerManager, scheduleCloudSave]);
+
+  // Firebase Auth 認証状態の監視
+  useEffect(() => {
+    if (!firebaseEnabled) {
+      setAuthLoading(false);
+      return;
+    }
+    const unsub = subscribeAuthState((user) => {
+      setAuthUser(user);
+      setAuthLoading(false);
+    });
+    return unsub;
+  }, [firebaseEnabled]);
+
+  // ログイン後の初回同期＆リアルタイム受信
+  useEffect(() => {
+    if (!authUser) {
+      cloudReadyUidRef.current = null;
+      if (cloudSaveTimerRef.current !== null) {
+        window.clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = null;
+      }
+      setSyncStatus('idle');
+      setSyncError(null);
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribeRemote: (() => void) | null = null;
+    const uid = authUser.uid;
+
+    const initCloudSync = async () => {
+      setSyncStatus('syncing');
+      setSyncError(null);
+
+      try {
+        const remote = await loadCloudSyncState(uid);
+        if (cancelled) return;
+
+        if (remote) {
+          const { merged, hadLocalOnly } = mergeLocalAndCloudPins(
+            userPinsRef.current,
+            remote.pins
+          );
+
+          suppressCloudSaveRef.current = true;
+          try {
+            setUserPins(merged);
+            setPinVisibilityPrefs(remote.pinVisibility);
+            await layerManager.applyExternalPrefs(remote.layers);
+          } finally {
+            suppressCloudSaveRef.current = false;
+          }
+
+          if (hadLocalOnly) {
+            await saveCloudSyncState(uid, {
+              pins: merged,
+              pinVisibility: remote.pinVisibility,
+              layers: layerManager.getPrefsSnapshot(),
+            });
+          }
+        } else {
+          // 初回ログイン時はローカルの現在設定をクラウドへ保存
+          await saveCloudSyncState(uid, {
+            pins: userPinsRef.current,
+            pinVisibility: pinVisibilityPrefsRef.current,
+            layers: layerManager.getPrefsSnapshot(),
+          });
+        }
+
+        if (cancelled) return;
+        cloudReadyUidRef.current = uid;
+        setSyncStatus('synced');
+
+        unsubscribeRemote = subscribeCloudSyncState(
+          uid,
+          (incoming) => {
+            if (cancelled) return;
+            suppressCloudSaveRef.current = true;
+            setUserPins(incoming.pins);
+            setPinVisibilityPrefs(incoming.pinVisibility);
+            void layerManager
+              .applyExternalPrefs(incoming.layers)
+              .finally(() => {
+                suppressCloudSaveRef.current = false;
+                setSyncStatus('synced');
+              });
+          },
+          (err) => {
+            console.error('[FirebaseSync] リアルタイム監視エラー:', err);
+            setSyncStatus('error');
+            setSyncError('リアルタイム同期でエラーが発生しました');
+          }
+        );
+      } catch (err) {
+        if (cancelled) return;
+        console.error('[FirebaseSync] 初回同期エラー:', err);
+        setSyncStatus('error');
+        setSyncError(
+          'Firestoreへの接続に失敗しました（データベース作成・ルール公開を確認してください）'
+        );
+      }
+    };
+
+    void initCloudSync();
+
+    return () => {
+      cancelled = true;
+      cloudReadyUidRef.current = null;
+      if (unsubscribeRemote) unsubscribeRemote();
+    };
+  }, [authUser, layerManager]);
+
+  const handleSignIn = useCallback(() => {
+    setSyncError(null);
+    void signInWithGoogle().catch((err: unknown) => {
+      console.error('[FirebaseAuth] ログインエラー:', err);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setSyncError(
+          'このドメインがFirebaseの承認済みドメインに登録されていません'
+        );
+      } else {
+        setSyncError('Googleログインに失敗しました');
+      }
+    });
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    void signOutFromFirebase().catch((err: unknown) => {
+      console.error('[FirebaseAuth] ログアウトエラー:', err);
+    });
+  }, []);
+
+  // ピン配列・表示設定変更時に localStorage 保存＆Cesium 3D表示同期＆クラウド同期
   useEffect(() => {
     saveUserPins(userPins);
     savePinVisibilityPrefs(pinVisibilityPrefs);
     if (viewerRef.current && !viewerRef.current.isDestroyed()) {
       pinRendererRef.current.sync(viewerRef.current, visibleUserPins);
     }
-  }, [userPins, pinVisibilityPrefs, visibleUserPins]);
+    scheduleCloudSave();
+  }, [userPins, pinVisibilityPrefs, visibleUserPins, scheduleCloudSave]);
 
   useEffect(() => {
     return () => {
@@ -432,6 +636,13 @@ export function App() {
         states={layerStates}
         activePresetId={activePresetId}
         activeBaseMapId={activeBaseMapId}
+        firebaseEnabled={firebaseEnabled}
+        authUser={authUser}
+        authLoading={authLoading}
+        syncStatus={syncStatus}
+        syncError={syncError}
+        onSignIn={handleSignIn}
+        onSignOut={handleSignOut}
         pins={userPins}
         pinVisibilityPrefs={pinVisibilityPrefs}
         isPinPlacementMode={isPinPlacementMode}

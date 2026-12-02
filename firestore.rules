@@ -1,0 +1,116 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structure
+// for the Shinagawa 3D Disaster Map (品川区 3D防災ハザードマップ) web app:
+//
+// Document Path: /users/{userId}/sync/state
+// Owner: Authenticated Firebase Auth user (Google Sign-In) with uid == userId
+// Fields (all required; no extraneous fields allowed):
+//   - pins: list (required, max 500 items) - User-created disaster map pins
+//   - pinVisibility: map (required, keys: ['globalVisible', 'hiddenTags'])
+//       - globalVisible: bool (required) - Global pin visibility toggle
+//       - hiddenTags: list (required, max 200 items) - List of hidden pin tags
+//   - layers: map (required, keys: ['enabled', 'params'])
+//       - enabled: map (required, max 200 entries) - Hazard layer toggle states
+//       - params: map (required, max 200 entries) - Hazard layer parameters
+//   - updatedAt: number (required, >= 0) - Last update timestamp (epoch ms)
+//   - updatedByDevice: string (required, max 128 chars) - Originating device ID
+//
+// All other collections and documents are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target userId scope
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the incoming document contains only allowed top-level fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that the incoming document contains all required top-level fields
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that a value is a list within the maximum size limit
+    function isValidList(listData, maxSize) {
+      return listData is list && listData.size() <= maxSize;
+    }
+
+    // Validate that a value is a map containing strictly the expected keys
+    function isValidExactMap(mapData, keys) {
+      return mapData is map
+        && mapData.keys().hasOnly(keys)
+        && mapData.keys().hasAll(keys);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate the nested pinVisibility map structure and bounds
+    function isValidPinVisibility(pv) {
+      return isValidExactMap(pv, ['globalVisible', 'hiddenTags'])
+        && pv.globalVisible is bool
+        && isValidList(pv.hiddenTags, 200);
+    }
+
+    // Validate the nested layers map structure and bounds
+    function isValidLayers(layers) {
+      return isValidExactMap(layers, ['enabled', 'params'])
+        && layers.enabled is map
+        && layers.enabled.size() <= 200
+        && layers.params is map
+        && layers.params.size() <= 200;
+    }
+
+    // Validate the complete sync state document (used on both create and update)
+    function isValidSyncState(data) {
+      return hasOnlyAllowedFields(['pins', 'pinVisibility', 'layers', 'updatedAt', 'updatedByDevice'])
+        && hasRequiredFields(['pins', 'pinVisibility', 'layers', 'updatedAt', 'updatedByDevice'])
+        && isValidList(data.pins, 500)
+        && isValidPinVisibility(data.pinVisibility)
+        && isValidLayers(data.layers)
+        && data.updatedAt is number
+        && data.updatedAt >= 0
+        && data.updatedByDevice is string
+        && data.updatedByDevice.size() <= 128;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Authenticated users may read/write/delete ONLY their own sync state document
+    match /users/{userId}/sync/state {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidSyncState(request.resource.data);
+      allow update: if isOwner(userId) && isValidSyncState(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

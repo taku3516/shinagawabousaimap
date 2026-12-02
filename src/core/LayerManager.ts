@@ -5,10 +5,12 @@ type Listener = (states: LayerRuntimeState[]) => void;
 
 const LAYER_PREFS_STORAGE_KEY = 'shinagawa-bousai-layer-prefs-v1';
 
-interface SavedLayerPrefs {
+export interface SavedLayerPrefs {
   enabled: Record<string, boolean>;
   params: Record<string, Record<string, unknown>>;
 }
+
+type PrefsChangeListener = (prefs: SavedLayerPrefs) => void;
 
 function loadSavedLayerPrefs(): SavedLayerPrefs | null {
   try {
@@ -48,20 +50,25 @@ function saveLayerPrefs(states: Map<string, LayerRuntimeState>): void {
  * - 遅延初期化（Lazy Init）と無効化時の確実なクリーンアップ（destroy）を保証
  * - 個別レイヤーのエラーを分離し、アプリ全体への波及を防止
  * - レイヤーの表示状態とパラメータを localStorage に自動保存・復元
+ * - 外部（Firestore クラウド同期）からの設定適用・変更購読にも対応
  */
 export class LayerManager {
   private viewer: Cesium.Viewer | null = null;
   private states = new Map<string, LayerRuntimeState>();
   private listeners = new Set<Listener>();
+  private prefsListeners = new Set<PrefsChangeListener>();
   private snapshot: LayerRuntimeState[] = [];
   private savedPrefs: SavedLayerPrefs | null = loadSavedLayerPrefs();
+  private suppressPrefsNotify = false;
 
   /**
    * 単一レイヤーを登録
    */
   register(layer: DisasterLayer): void {
     if (this.states.has(layer.id)) {
-      console.warn(`[LayerManager] レイヤーID "${layer.id}" は既に登録されています。上書きします。`);
+      console.warn(
+        `[LayerManager] レイヤーID "${layer.id}" は既に登録されています。上書きします。`
+      );
       this.unregister(layer.id);
     }
 
@@ -115,16 +122,14 @@ export class LayerManager {
   }
 
   /**
-   * Cesium.Viewer をアタッチし、enabledDefault=true のレイヤーを並列初期化
+   * Cesium.Viewer をアタッチし、enabled=true のレイヤーを並列初期化
    */
   async attachViewer(viewer: Cesium.Viewer): Promise<void> {
     this.viewer = viewer;
     const initialLayers = Array.from(this.states.values()).filter(
       (s) => s.enabled
     );
-    await Promise.all(
-      initialLayers.map((s) => this.activateLayer(s.id))
-    );
+    await Promise.all(initialLayers.map((s) => this.activateLayer(s.id)));
   }
 
   /**
@@ -140,6 +145,7 @@ export class LayerManager {
       this.deactivateLayer(id);
     }
     saveLayerPrefs(this.states);
+    this.notifyPrefsChange();
   }
 
   /**
@@ -157,12 +163,16 @@ export class LayerManager {
     } else {
       for (const id of ids) {
         const st = this.states.get(id);
-        if (st && (st.enabled || st.status === 'active' || st.status === 'loading')) {
+        if (
+          st &&
+          (st.enabled || st.status === 'active' || st.status === 'loading')
+        ) {
           this.deactivateLayer(id);
         }
       }
     }
     saveLayerPrefs(this.states);
+    this.notifyPrefsChange();
   }
 
   /**
@@ -175,6 +185,7 @@ export class LayerManager {
     const nextParams = { ...state.params, [key]: value };
     this.states.set(id, { ...state, params: nextParams });
     saveLayerPrefs(this.states);
+    this.notifyPrefsChange();
 
     if (
       this.viewer &&
@@ -218,7 +229,11 @@ export class LayerManager {
 
       const shouldEnable = Boolean(state.layer.enabledDefault);
       if (shouldEnable) {
-        if (state.status === 'active' && this.viewer && !this.viewer.isDestroyed()) {
+        if (
+          state.status === 'active' &&
+          this.viewer &&
+          !this.viewer.isDestroyed()
+        ) {
           state.layer.update(this.viewer, defaultParams);
         } else {
           await this.activateLayer(state.id);
@@ -228,6 +243,85 @@ export class LayerManager {
       }
     }
     this.emit();
+    this.notifyPrefsChange();
+  }
+
+  /**
+   * 現在のレイヤー設定スナップショットを取得（クラウド同期用）
+   */
+  getPrefsSnapshot(): SavedLayerPrefs {
+    const enabled: Record<string, boolean> = {};
+    const params: Record<string, Record<string, unknown>> = {};
+    for (const [id, st] of this.states.entries()) {
+      enabled[id] = st.enabled;
+      params[id] = { ...st.params };
+    }
+    return { enabled, params };
+  }
+
+  /**
+   * クラウドから受信したレイヤー設定を一括適用（再書き込みループを抑制）
+   */
+  async applyExternalPrefs(prefs: SavedLayerPrefs): Promise<void> {
+    this.suppressPrefsNotify = true;
+    try {
+      const toActivate: string[] = [];
+      for (const state of this.states.values()) {
+        const incomingParams = prefs.params?.[state.id];
+        if (incomingParams && typeof incomingParams === 'object') {
+          const defaultParams: Record<string, unknown> = {};
+          for (const ctrl of state.layer.controls ?? []) {
+            defaultParams[ctrl.key] = ctrl.defaultValue;
+          }
+          const mergedParams = { ...defaultParams, ...incomingParams };
+          this.states.set(state.id, { ...state, params: mergedParams });
+        }
+
+        const latest = this.states.get(state.id)!;
+        const incomingEnabled = prefs.enabled?.[state.id];
+        if (typeof incomingEnabled === 'boolean') {
+          if (incomingEnabled) {
+            if (latest.status === 'active') {
+              if (this.viewer && !this.viewer.isDestroyed()) {
+                latest.layer.update(this.viewer, latest.params);
+                this.viewer.scene.requestRender();
+              }
+            } else {
+              toActivate.push(state.id);
+            }
+          } else if (
+            latest.enabled ||
+            latest.status === 'active' ||
+            latest.status === 'loading'
+          ) {
+            this.deactivateLayer(state.id);
+          }
+        } else if (
+          latest.enabled &&
+          latest.status === 'active' &&
+          this.viewer &&
+          !this.viewer.isDestroyed()
+        ) {
+          latest.layer.update(this.viewer, latest.params);
+          this.viewer.scene.requestRender();
+        }
+      }
+
+      if (toActivate.length > 0) {
+        await Promise.all(toActivate.map((id) => this.activateLayer(id)));
+      }
+      saveLayerPrefs(this.states);
+      this.emit();
+    } finally {
+      this.suppressPrefsNotify = false;
+    }
+  }
+
+  subscribePrefsChange(listener: PrefsChangeListener): () => void {
+    this.prefsListeners.add(listener);
+    return () => {
+      this.prefsListeners.delete(listener);
+    };
   }
 
   /**
@@ -347,6 +441,14 @@ export class LayerManager {
     this.snapshot = Array.from(this.states.values());
     for (const listener of this.listeners) {
       listener(this.snapshot);
+    }
+  }
+
+  private notifyPrefsChange(): void {
+    if (this.suppressPrefsNotify) return;
+    const snap = this.getPrefsSnapshot();
+    for (const listener of this.prefsListeners) {
+      listener(snap);
     }
   }
 }

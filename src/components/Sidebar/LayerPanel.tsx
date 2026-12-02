@@ -32,6 +32,9 @@ import {
   type PinVisibilityPrefs,
   type UserPin,
 } from '../../core/userPins';
+import type { User } from 'firebase/auth';
+import type { SyncStatus } from '../../core/firebaseSync';
+import { AuthSyncBar } from './AuthSyncBar';
 import { LayerCard } from './LayerCard';
 import { MyPinsPanel, type PendingPinCoords } from './MyPinsPanel';
 
@@ -44,6 +47,13 @@ interface LayerPanelProps {
   states: LayerRuntimeState[];
   activePresetId: string;
   activeBaseMapId: string;
+  firebaseEnabled: boolean;
+  authUser: User | null;
+  authLoading: boolean;
+  syncStatus: SyncStatus;
+  syncError: string | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
   pins: UserPin[];
   pinVisibilityPrefs: PinVisibilityPrefs;
   isPinPlacementMode: boolean;
@@ -95,6 +105,13 @@ export function LayerPanel({
   states,
   activePresetId,
   activeBaseMapId,
+  firebaseEnabled,
+  authUser,
+  authLoading,
+  syncStatus,
+  syncError,
+  onSignIn,
+  onSignOut,
   pins,
   pinVisibilityPrefs,
   isPinPlacementMode,
@@ -310,6 +327,16 @@ export function LayerPanel({
           </button>
         </div>
       </div>
+
+      <AuthSyncBar
+        firebaseEnabled={firebaseEnabled}
+        user={authUser}
+        authLoading={authLoading}
+        syncStatus={syncStatus}
+        syncError={syncError}
+        onSignIn={onSignIn}
+        onSignOut={onSignOut}
+      />
 
       <div className="sidebar-map-controls">
         <label className="sidebar-select-wrap" title="視点プリセットへ移動">

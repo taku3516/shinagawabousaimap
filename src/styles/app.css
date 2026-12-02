@@ -233,6 +233,142 @@ a:focus-visible {
   color: var(--dads-blue-900);
 }
 
+/* ===== Firebase Auth & Cloud Sync Bar ===== */
+.auth-sync-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #ffffff;
+}
+
+.auth-sync-bar.is-disabled,
+.auth-sync-bar.is-loading {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+}
+
+.auth-sync-bar.is-signed-in {
+  background: #f5f8ff;
+}
+
+.auth-login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1.5px solid var(--dads-blue-900);
+  background: #ffffff;
+  color: var(--dads-blue-900);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.auth-login-btn:hover {
+  background: var(--dads-blue-900);
+  color: #ffffff;
+}
+
+.auth-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.auth-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--dads-blue-200);
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.auth-avatar-fallback {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--dads-blue-900);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.auth-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.auth-user-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.auth-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.auth-sync-badge.is-synced {
+  background: #e6f5ec;
+  color: #0b6b3a;
+}
+
+.auth-sync-badge.is-syncing {
+  background: var(--dads-blue-100);
+  color: var(--dads-blue-900);
+}
+
+.auth-sync-badge.is-error {
+  background: #fdecec;
+  color: #b91c1c;
+}
+
+.auth-sync-badge.is-idle {
+  background: #eef2f8;
+  color: var(--text-secondary);
+}
+
+.auth-error-text {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #b91c1c;
+  line-height: 1.4;
+}
+
 /* 視点＆ベースマップ切替行 */
 .sidebar-map-controls {
   display: grid;
@@ -2046,10 +2182,23 @@ a:focus-visible {
 
   .pin-mode-btn,
   .pin-master-toggle-btn,
-  .ground-view-btn {
+  .ground-view-btn,
+  .auth-login-btn {
     min-height: 46px;
     font-size: 14px;
     border-radius: 9px;
+  }
+
+  .auth-sync-bar {
+    padding: 8px 14px;
+  }
+
+  .auth-user-name {
+    font-size: 13px;
+  }
+
+  .auth-sync-badge {
+    font-size: 11px;
   }
 
   .pin-tag-section-hint {
