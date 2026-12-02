@@ -42,6 +42,7 @@ import type { SyncStatus } from '../../core/firebaseSync';
 import { AuthSyncBar } from './AuthSyncBar';
 import {
   ChokaiDirectoryPanel,
+  type ChochomokuRecord,
   type ChokaiRecord,
 } from './ChokaiDirectoryPanel';
 import { LayerCard } from './LayerCard';
@@ -93,8 +94,11 @@ interface LayerPanelProps {
   onFocusPin: (pin: UserPin) => void;
   onGroundViewPin: (pin: UserPin) => void;
   selectedChokaiName: string | null;
+  selectedTownName: string | null;
   onSelectChokai: (record: ChokaiRecord) => void;
   onDiagnoseChokai: (record: ChokaiRecord) => void;
+  onSelectTown: (record: ChochomokuRecord) => void;
+  onDiagnoseTown: (record: ChochomokuRecord) => void;
 }
 
 function loadInitialCollapsed(): boolean {
@@ -156,8 +160,11 @@ export function LayerPanel({
   onFocusPin,
   onGroundViewPin,
   selectedChokaiName,
+  selectedTownName,
   onSelectChokai,
   onDiagnoseChokai,
+  onSelectTown,
+  onDiagnoseTown,
 }: LayerPanelProps) {
   const [collapsed, setCollapsed] = useState<boolean>(loadInitialCollapsed);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
@@ -432,7 +439,7 @@ export function LayerPanel({
             onClick={() => setPanelMode('chokai')}
           >
             <Users size={13} />
-            <span>町会</span>
+            <span>地域</span>
           </button>
           <button
             type="button"
@@ -578,6 +585,7 @@ export function LayerPanel({
       ) : panelMode === 'chokai' ? (
         <ChokaiDirectoryPanel
           selectedChokaiName={selectedChokaiName}
+          selectedTownName={selectedTownName}
           onSelectChokai={(rec) => {
             onSelectChokai(rec);
             if (window.innerWidth <= 768) {
@@ -586,6 +594,18 @@ export function LayerPanel({
           }}
           onDiagnoseChokai={(rec) => {
             onDiagnoseChokai(rec);
+            if (window.innerWidth <= 768) {
+              updateCollapsed(true);
+            }
+          }}
+          onSelectTown={(rec) => {
+            onSelectTown(rec);
+            if (window.innerWidth <= 768) {
+              updateCollapsed(true);
+            }
+          }}
+          onDiagnoseTown={(rec) => {
+            onDiagnoseTown(rec);
             if (window.innerWidth <= 768) {
               updateCollapsed(true);
             }

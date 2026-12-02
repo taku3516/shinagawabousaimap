@@ -4,7 +4,10 @@ import { Loader2, LocateFixed, MapPin, MapPinOff, Ruler } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapCanvas, type MapClickLocation } from './components/MapCanvas';
 import { ReferenceModal } from './components/ReferenceModal';
-import type { ChokaiRecord } from './components/Sidebar/ChokaiDirectoryPanel';
+import type {
+  ChochomokuRecord,
+  ChokaiRecord,
+} from './components/Sidebar/ChokaiDirectoryPanel';
 import { LayerPanel } from './components/Sidebar/LayerPanel';
 import type { PendingPinCoords } from './components/Sidebar/MyPinsPanel';
 import { ElevationPopup } from './components/Toolbar/ElevationPopup';
@@ -65,6 +68,7 @@ import {
   flyToPreset,
 } from './core/viewerFactory';
 import { createDefaultLayers } from './layers';
+import { ChochomokuBorderLayer } from './layers/base/ChochomokuBorderLayer';
 import { ChokaiBorderLayer } from './layers/base/ChokaiBorderLayer';
 
 interface LocateToast {
@@ -105,6 +109,7 @@ export function App() {
   const [selectedChokaiName, setSelectedChokaiName] = useState<string | null>(
     null
   );
+  const [selectedTownName, setSelectedTownName] = useState<string | null>(null);
   const [clickedElevation, setClickedElevation] =
     useState<ClickedElevationInfo | null>(null);
   const [isGroundViewActive, setIsGroundViewActive] = useState(false);
@@ -919,6 +924,17 @@ export function App() {
     [layerManager]
   );
 
+  const updateTownHighlight = useCallback(
+    (name: string | null) => {
+      setSelectedTownName(name);
+      const layer = layerManager.getLayerById('shinagawa-chochomoku-border');
+      if (layer instanceof ChochomokuBorderLayer) {
+        layer.setHighlight(viewerRef.current, name);
+      }
+    },
+    [layerManager]
+  );
+
   const handleFeaturePick = useCallback(
     (feature: PickedFeatureInfo | null) => {
       setPickedFeature(feature);
@@ -928,12 +944,15 @@ export function App() {
         const chokaiProp = feature.properties.find(
           (p) => p.key === '町会・自治会名'
         );
+        const townProp = feature.properties.find((p) => p.key === '町丁目名');
         updateChokaiHighlight(chokaiProp ? chokaiProp.value : null);
+        updateTownHighlight(townProp ? townProp.value : null);
       } else {
         updateChokaiHighlight(null);
+        updateTownHighlight(null);
       }
     },
-    [updateChokaiHighlight]
+    [updateChokaiHighlight, updateTownHighlight]
   );
 
   const handleSelectChokai = useCallback(
@@ -1012,6 +1031,92 @@ export function App() {
       }
     },
     [layerManager, runHazardDiagnosis, updateChokaiHighlight]
+  );
+
+  const handleSelectTown = useCallback(
+    (record: ChochomokuRecord) => {
+      void layerManager
+        .setEnabled('shinagawa-chochomoku-border', true)
+        .then(() => {
+          updateTownHighlight(record.name);
+        });
+      updateChokaiHighlight(null);
+      setClickedElevation(null);
+      setIsGroundViewActive(false);
+
+      const density =
+        record.areaHa > 0
+          ? `${Math.round(record.population / record.areaHa).toLocaleString()}人/ha`
+          : null;
+
+      setPickedFeature({
+        title: `品川区 ${record.name}`,
+        subtitle: `${record.district}（町丁目・令和2年国勢調査）`,
+        groundViewTarget: {
+          longitude: record.longitude,
+          latitude: record.latitude,
+          label: record.name,
+        },
+        properties: [
+          { key: '所属5大地区', value: record.district },
+          { key: '人口', value: `${record.population.toLocaleString()}人` },
+          { key: '世帯数', value: `${record.households.toLocaleString()}世帯` },
+          {
+            key: '面積',
+            value: `${record.areaHa.toFixed(2)} ha${density ? `（密度 ${density}）` : ''}`,
+          },
+          { key: '地域危険度', value: record.regionalRisk },
+        ],
+      });
+
+      if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+        viewerRef.current.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            record.longitude,
+            record.latitude - 0.0045,
+            680
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-45),
+            roll: 0,
+          },
+          duration: 1.1,
+        });
+      }
+    },
+    [layerManager, updateChokaiHighlight, updateTownHighlight]
+  );
+
+  const handleDiagnoseTown = useCallback(
+    (record: ChochomokuRecord) => {
+      void layerManager
+        .setEnabled('shinagawa-chochomoku-border', true)
+        .then(() => {
+          updateTownHighlight(record.name);
+        });
+      runHazardDiagnosis(
+        record.longitude,
+        record.latitude,
+        `品川区 ${record.name}`
+      );
+      if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+        viewerRef.current.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            record.longitude,
+            record.latitude - 0.005,
+            780
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-45),
+            roll: 0,
+          },
+          duration: 1.1,
+        });
+      }
+    },
+    [layerManager, runHazardDiagnosis, updateTownHighlight]
   );
 
   const handleFocusShelter = useCallback((shelter: NearestShelter) => {
@@ -1125,8 +1230,11 @@ export function App() {
         onFocusPin={handleFocusPin}
         onGroundViewPin={handleGroundViewPin}
         selectedChokaiName={selectedChokaiName}
+        selectedTownName={selectedTownName}
         onSelectChokai={handleSelectChokai}
         onDiagnoseChokai={handleDiagnoseChokai}
+        onSelectTown={handleSelectTown}
+        onDiagnoseTown={handleDiagnoseTown}
       />
 
       <FeatureInspector
@@ -1135,6 +1243,7 @@ export function App() {
         onClose={() => {
           setPickedFeature(null);
           updateChokaiHighlight(null);
+          updateTownHighlight(null);
         }}
         onFlyToGroundView={handleFlyToGroundView}
         onExitGroundView={handleExitGroundView}

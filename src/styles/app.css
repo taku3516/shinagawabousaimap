@@ -3275,13 +3275,39 @@ a:focus-visible {
   }
 }
 
-/* ===== Chokai Directory Panel (町会検索タブ) ===== */
+/* ===== Chokai Directory Panel (地域: 町会・町丁目検索タブ) ===== */
 .chokai-directory-panel {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
   background: #ffffff;
+}
+
+.directory-subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 8px 12px 2px;
+  background: #ffffff;
+}
+
+.directory-subtab {
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.directory-subtab.is-active {
+  background: var(--dads-blue-50);
+  border-color: var(--dads-blue-900);
+  color: var(--dads-blue-900);
 }
 
 .chokai-region-tabs {
