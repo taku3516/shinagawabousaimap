@@ -4,13 +4,19 @@ import {
   Eye,
   EyeOff,
   Footprints,
+  Loader2,
   MapPin,
   Plus,
+  Search,
   Tag,
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  searchAddressCandidates,
+  type GeocodingCandidate,
+} from '../../core/geocodingService';
 import {
   DEFAULT_PIN_TAGS,
   PIN_COLOR_OPTIONS,
@@ -22,6 +28,7 @@ import {
 export interface PendingPinCoords {
   longitude: number;
   latitude: number;
+  suggestedAddress?: string;
 }
 
 interface MyPinsPanelProps {
@@ -30,6 +37,7 @@ interface MyPinsPanelProps {
   isPinPlacementMode: boolean;
   pendingCoords: PendingPinCoords | null;
   onTogglePlacementMode: (next: boolean) => void;
+  onSelectAddressLocation: (coords: PendingPinCoords) => void;
   onCancelPending: () => void;
   onSavePin: (pin: Omit<UserPin, 'id' | 'createdAt'>, editingId?: string) => void;
   onDeletePin: (id: string) => void;
@@ -47,6 +55,7 @@ export function MyPinsPanel({
   isPinPlacementMode,
   pendingCoords,
   onTogglePlacementMode,
+  onSelectAddressLocation,
   onCancelPending,
   onSavePin,
   onDeletePin,
@@ -60,6 +69,14 @@ export function MyPinsPanel({
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [editingPin, setEditingPin] = useState<UserPin | null>(null);
 
+  // 住所検索状態
+  const [addressQuery, setAddressQuery] = useState('');
+  const [addressResults, setAddressResults] = useState<GeocodingCandidate[]>([]);
+  const [addressSearching, setAddressSearching] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [hasSearchedAddress, setHasSearchedAddress] = useState(false);
+  const addressAbortRef = useRef<AbortController | null>(null);
+
   // フォーム状態
   const [name, setName] = useState('');
   const [tags, setTags] = useState<string[]>(['自宅']);
@@ -67,6 +84,55 @@ export function MyPinsPanel({
   const [color, setColor] = useState<string>(PIN_COLOR_OPTIONS[0].value);
   const [note, setNote] = useState('');
   const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    return () => {
+      addressAbortRef.current?.abort();
+    };
+  }, []);
+
+  const handleSearchAddress = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = addressQuery.trim();
+    if (!q) return;
+
+    addressAbortRef.current?.abort();
+    const controller = new AbortController();
+    addressAbortRef.current = controller;
+
+    setAddressSearching(true);
+    setAddressError(null);
+    setHasSearchedAddress(true);
+
+    try {
+      const candidates = await searchAddressCandidates(q, controller.signal);
+      if (controller.signal.aborted) return;
+      setAddressResults(candidates);
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setAddressResults([]);
+      setAddressError('住所の検索に失敗しました。時間をおいて再度お試しください。');
+    } finally {
+      if (!controller.signal.aborted) {
+        setAddressSearching(false);
+      }
+    }
+  };
+
+  const handlePickAddressCandidate = (cand: GeocodingCandidate) => {
+    setEditingPin(null);
+    setAddressResults([]);
+    setHasSearchedAddress(false);
+    setAddressError(null);
+    setAddressQuery('');
+    setName('');
+    setNote(cand.title);
+    onSelectAddressLocation({
+      longitude: cand.longitude,
+      latitude: cand.latitude,
+      suggestedAddress: cand.title,
+    });
+  };
 
   // 全ピンからユニークなタグ一覧を抽出
   const allUsedTags = useMemo(() => {
@@ -177,6 +243,57 @@ export function MyPinsPanel({
               : '地図をクリックしてピンを追加'}
           </span>
         </button>
+
+        <form className="pin-address-form" onSubmit={handleSearchAddress}>
+          <div className="pin-address-input-wrap">
+            <Search size={14} className="pin-address-icon" />
+            <input
+              type="text"
+              value={addressQuery}
+              onChange={(e) => setAddressQuery(e.target.value)}
+              placeholder="住所で検索して追加（例: 広町2-1-36）"
+              aria-label="住所検索でピンを追加"
+            />
+          </div>
+          <button
+            type="submit"
+            className="pin-address-submit-btn"
+            disabled={addressSearching || !addressQuery.trim()}
+          >
+            {addressSearching ? (
+              <Loader2 size={14} className="spin-icon" />
+            ) : (
+              '検索'
+            )}
+          </button>
+        </form>
+
+        {addressError && <div className="auth-error-text">{addressError}</div>}
+
+        {hasSearchedAddress && !addressSearching && !addressError && (
+          <div className="pin-address-results">
+            {addressResults.length === 0 ? (
+              <div className="pin-address-empty">
+                該当する住所が見つかりませんでした（例: 広町2-1-36、大井1-14-1）
+              </div>
+            ) : (
+              addressResults.map((cand, idx) => (
+                <button
+                  key={`${cand.title}-${idx}`}
+                  type="button"
+                  className="pin-address-item"
+                  onClick={() => handlePickAddressCandidate(cand)}
+                >
+                  <MapPin size={13} className="pin-address-item-icon" />
+                  <span className="pin-address-item-title">{cand.title}</span>
+                  {cand.isShinagawa && (
+                    <span className="pin-address-ward-badge">品川区</span>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {isPinPlacementMode && !showForm && (
@@ -200,6 +317,11 @@ export function MyPinsPanel({
           </div>
 
           <div className="pin-form-coords">
+            {pendingCoords?.suggestedAddress && !editingPin && (
+              <div className="pin-form-address">
+                住所: {pendingCoords.suggestedAddress}
+              </div>
+            )}
             位置: 緯度 {(editingPin?.latitude ?? pendingCoords!.latitude).toFixed(5)} / 経度{' '}
             {(editingPin?.longitude ?? pendingCoords!.longitude).toFixed(5)}
           </div>

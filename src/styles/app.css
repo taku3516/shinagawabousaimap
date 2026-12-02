@@ -1386,8 +1386,143 @@ a:focus-visible {
 }
 
 .mypins-toolbar {
-  padding: 10px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 8px;
   background: #ffffff;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* 住所検索フォーム */
+.pin-address-form {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.pin-address-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.pin-address-icon {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.pin-address-input-wrap input {
+  width: 100%;
+  padding: 7px 9px 7px 29px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pin-address-input-wrap input:focus {
+  border-color: var(--dads-blue-900);
+  box-shadow: 0 0 0 2px rgba(0, 23, 193, 0.12);
+}
+
+.pin-address-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid var(--dads-blue-900);
+  background: var(--dads-blue-50);
+  color: var(--dads-blue-900);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pin-address-submit-btn:hover:not(:disabled) {
+  background: var(--dads-blue-900);
+  color: #ffffff;
+}
+
+.pin-address-submit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pin-address-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--dads-blue-200);
+}
+
+.pin-address-empty {
+  padding: 6px 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.pin-address-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pin-address-item:hover {
+  border-color: var(--dads-blue-900);
+  background: var(--dads-blue-50);
+}
+
+.pin-address-item-icon {
+  color: var(--dads-blue-900);
+  flex-shrink: 0;
+}
+
+.pin-address-item-title {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.pin-address-ward-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--dads-blue-100);
+  color: var(--dads-blue-900);
+  font-size: 9.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.pin-form-address {
+  color: var(--dads-blue-900);
+  font-weight: 700;
+  margin-bottom: 2px;
 }
 
 .pin-mode-btn {
@@ -2016,7 +2151,8 @@ a:focus-visible {
   .sidebar-select-wrap select,
   .sidebar-search input,
   .control-select select,
-  .pin-field input[type='text'] {
+  .pin-field input[type='text'],
+  .pin-address-input-wrap input {
     font-size: 16px;
   }
 
@@ -2172,7 +2308,25 @@ a:focus-visible {
 
   /* マイピンパネルのスマホ最適化 */
   .mypins-toolbar {
-    padding: 10px 14px 8px;
+    padding: 10px 14px 10px;
+  }
+
+  .pin-address-input-wrap input {
+    padding: 10px 10px 10px 34px;
+    border-radius: 9px;
+  }
+
+  .pin-address-submit-btn {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+    border-radius: 9px;
+  }
+
+  .pin-address-item {
+    min-height: 44px;
+    padding: 9px 10px;
+    font-size: 13px;
   }
 
   .pin-visibility-controls {

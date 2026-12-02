@@ -520,6 +520,28 @@ export function App() {
     []
   );
 
+  const handleSelectAddressLocation = useCallback((coords: PendingPinCoords) => {
+    setIsPinPlacementMode(false);
+    setClickedElevation(null);
+    setPendingPinCoords(coords);
+    setIsGroundViewActive(false);
+    if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+      viewerRef.current.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(
+          coords.longitude,
+          coords.latitude - 0.004,
+          580
+        ),
+        orientation: {
+          heading: Cesium.Math.toRadians(0),
+          pitch: Cesium.Math.toRadians(-45),
+          roll: 0,
+        },
+        duration: 1.1,
+      });
+    }
+  }, []);
+
   const handleSavePin = useCallback(
     (pinInput: Omit<UserPin, 'id' | 'createdAt'>, editingId?: string) => {
       if (editingId) {
@@ -655,6 +677,7 @@ export function App() {
         onParamChange={handleParamChange}
         onResetAll={handleResetAll}
         onTogglePinPlacementMode={setIsPinPlacementMode}
+        onSelectAddressLocation={handleSelectAddressLocation}
         onCancelPendingPin={() => setPendingPinCoords(null)}
         onSavePin={handleSavePin}
         onDeletePin={handleDeletePin}

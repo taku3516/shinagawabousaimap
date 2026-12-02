@@ -66,6 +66,7 @@ interface LayerPanelProps {
   onParamChange: (id: string, key: string, value: unknown) => void;
   onResetAll: () => void;
   onTogglePinPlacementMode: (next: boolean) => void;
+  onSelectAddressLocation: (coords: PendingPinCoords) => void;
   onCancelPendingPin: () => void;
   onSavePin: (
     pin: Omit<UserPin, 'id' | 'createdAt'>,
@@ -124,6 +125,7 @@ export function LayerPanel({
   onParamChange,
   onResetAll,
   onTogglePinPlacementMode,
+  onSelectAddressLocation,
   onCancelPendingPin,
   onSavePin,
   onDeletePin,
@@ -518,6 +520,7 @@ export function LayerPanel({
           isPinPlacementMode={isPinPlacementMode}
           pendingCoords={pendingPinCoords}
           onTogglePlacementMode={onTogglePinPlacementMode}
+          onSelectAddressLocation={onSelectAddressLocation}
           onCancelPending={onCancelPendingPin}
           onSavePin={onSavePin}
           onDeletePin={onDeletePin}
