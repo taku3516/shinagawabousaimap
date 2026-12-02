@@ -1,4 +1,4 @@
-import { Eye, Info, RotateCcw, X } from 'lucide-react';
+import { ExternalLink, Eye, Info, RotateCcw, X } from 'lucide-react';
 import type { PickedFeatureInfo } from '../../core/types';
 
 interface FeatureInspectorProps {
@@ -74,12 +74,29 @@ export function FeatureInspector({
 
       {feature.properties.length > 0 ? (
         <dl className="inspector-props">
-          {feature.properties.map((prop) => (
-            <div key={prop.key} className="inspector-prop-row">
-              <dt>{prop.key}</dt>
-              <dd>{prop.value}</dd>
-            </div>
-          ))}
+          {feature.properties.map((prop) => {
+            const isUrl = /^https?:\/\/\S+$/i.test(prop.value.trim());
+            return (
+              <div key={prop.key} className="inspector-prop-row">
+                <dt>{prop.key}</dt>
+                <dd>
+                  {isUrl ? (
+                    <a
+                      href={prop.value.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inspector-link"
+                    >
+                      <span>公式ページを開く</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  ) : (
+                    prop.value
+                  )}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       ) : (
         <p className="inspector-empty">詳細属性データはありません。</p>

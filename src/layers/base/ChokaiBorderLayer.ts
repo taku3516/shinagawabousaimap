@@ -96,7 +96,13 @@ export class ChokaiBorderLayer implements DisasterLayer {
 
     const geojson = (await res.json()) as {
       features?: Array<{
-        properties?: { 名称?: string; 備考?: string };
+        properties?: {
+          名称?: string;
+          地域区分?: string;
+          対象区域?: string;
+          町会の紹介?: string;
+          公式ページ?: string;
+        };
         geometry?:
           | { type: 'Polygon'; coordinates: number[][][] }
           | { type: 'MultiPolygon'; coordinates: number[][][][] };
@@ -115,7 +121,10 @@ export class ChokaiBorderLayer implements DisasterLayer {
       if (!f.geometry) continue;
 
       const name = f.properties?.名称 || `町会・自治会 #${i + 1}`;
-      const note = f.properties?.備考;
+      const region = f.properties?.地域区分;
+      const addressArea = f.properties?.対象区域;
+      const intro = f.properties?.町会の紹介;
+      const officialUrl = f.properties?.公式ページ;
       const paletteCss = CHOKAI_PALETTE[i % CHOKAI_PALETTE.length];
       const paletteColor = Cesium.Color.fromCssColorString(paletteCss);
 
@@ -181,7 +190,10 @@ export class ChokaiBorderLayer implements DisasterLayer {
           properties: {
             種別: '町会・自治会区域',
             町会・自治会名: name,
-            ...(note ? { 備考: note } : {}),
+            ...(region ? { 地域区分: region } : {}),
+            ...(addressArea ? { 対象区域: addressArea } : {}),
+            ...(intro ? { 町会の紹介: intro } : {}),
+            ...(officialUrl ? { 公式ページ: officialUrl } : {}),
           },
         });
 

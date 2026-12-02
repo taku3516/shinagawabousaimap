@@ -1104,6 +1104,20 @@ a:focus-visible {
   word-break: break-word;
 }
 
+.inspector-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dads-blue-900);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.inspector-link:hover {
+  color: var(--dads-blue-600);
+}
+
 .inspector-empty {
   padding: 12px;
   margin: 0;
