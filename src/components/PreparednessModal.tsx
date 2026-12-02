@@ -1,10 +1,12 @@
 import {
   AlertTriangle,
   Building2,
+  CalendarClock,
   ClipboardCheck,
   Droplets,
   ExternalLink,
   Landmark,
+  Printer,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -35,9 +37,13 @@ interface OfficialPreparednessData {
     criteria: string;
     residentAction: string;
   }>;
+  seismicSubsidies?: Array<{
+    summary: string;
+    docs: string;
+  }>;
 }
 
-type ModalTab = 'stockpile' | 'alerts' | 'supports';
+type ModalTab = 'stockpile' | 'alerts' | 'timeline' | 'supports';
 
 let cachedData: OfficialPreparednessData | null = null;
 
@@ -56,6 +62,12 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
   const [hasInfant, setHasInfant] = useState(false);
   const [hasSenior, setHasSenior] = useState(false);
   const [hasPet, setHasPet] = useState(false);
+
+  // マイ・タイムライン入力状態
+  const [tlArea, setTlArea] = useState('');
+  const [tlShelter, setTlShelter] = useState('');
+  const [tlContact, setTlContact] = useState('');
+  const [tlNote, setTlNote] = useState('');
 
   useEffect(() => {
     if (!open || cachedData) return;
@@ -121,6 +133,16 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
           >
             <AlertTriangle size={14} />
             <span>風水害 警戒レベル・発令基準</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'timeline'}
+            className={`prep-tab ${tab === 'timeline' ? 'is-active' : ''}`}
+            onClick={() => setTab('timeline')}
+          >
+            <CalendarClock size={14} />
+            <span>マイ・タイムライン作成</span>
           </button>
           <button
             type="button"
@@ -381,6 +403,129 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
             </div>
           )}
 
+          {tab === 'timeline' && (
+            <div className="prep-section">
+              <div className="prep-realtime-banner">
+                <div>
+                  <strong>わが家の風水害マイ・タイムライン（避難行動計画）</strong>
+                  <p>
+                    台風・豪雨に備えて、警戒レベルごとの家族の行動を事前にメモし、A4印刷して冷蔵庫等に貼っておけます。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="prep-ext-btn"
+                  onClick={() => window.print()}
+                >
+                  <Printer size={13} /> A4で印刷 / PDF保存
+                </button>
+              </div>
+
+              <div className="prep-form-grid">
+                <label className="prep-field">
+                  <span>お住まいの地域・町丁目</span>
+                  <input
+                    type="text"
+                    className="prep-text-input"
+                    value={tlArea}
+                    onChange={(e) => setTlArea(e.target.value)}
+                    placeholder="例：大井一丁目・マンション5階"
+                  />
+                </label>
+                <label className="prep-field">
+                  <span>わが家の避難先（避難所／親戚宅等）</span>
+                  <input
+                    type="text"
+                    className="prep-text-input"
+                    value={tlShelter}
+                    onChange={(e) => setTlShelter(e.target.value)}
+                    placeholder="例：山中小学校（または上層階へ垂直避難）"
+                  />
+                </label>
+                <label className="prep-field">
+                  <span>家族の連絡方法・集合場所</span>
+                  <input
+                    type="text"
+                    className="prep-text-input"
+                    value={tlContact}
+                    onChange={(e) => setTlContact(e.target.value)}
+                    placeholder="例：災害用伝言ダイヤル171 / LINE"
+                  />
+                </label>
+              </div>
+
+              <label className="prep-field">
+                <span>持病薬・ペット・高齢者などの配慮メモ</span>
+                <input
+                  type="text"
+                  className="prep-text-input"
+                  value={tlNote}
+                  onChange={(e) => setTlNote(e.target.value)}
+                  placeholder="例：常備薬1週間分・携帯トイレ・モバイルバッテリーを最優先"
+                />
+              </label>
+
+              <div className="prep-table-wrap">
+                <table className="prep-table">
+                  <thead>
+                    <tr>
+                      <th>タイミング（警戒レベル）</th>
+                      <th>わが家の行動計画</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <strong>台風接近 2〜3日前</strong>
+                        <br />
+                        （警戒レベル1〜2）
+                      </td>
+                      <td>
+                        ・ハザードマップと避難先（{tlShelter || '未入力'}）を再確認
+                        <br />
+                        ・ベランダの飛来物片付け、スマホ・モバイルバッテリー満充電、浴槽に生活用水を貯める
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>警戒レベル3</strong>
+                        <br />
+                        （高齢者等避難）
+                      </td>
+                      <td>
+                        ・高齢者・乳幼児・移動に時間がかかる家族は避難開始
+                        <br />
+                        ・非常持ち出し袋（{tlNote || '常備薬・飲料水・携帯トイレ等'}）を玄関へ準備、目黒川・立会川の水位を確認
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>警戒レベル4</strong>
+                        <br />
+                        （避難指示）
+                      </td>
+                      <td>
+                        ・危険な場所から全員避難（{tlShelter || '指定避難所または安全な上層階'}へ移動）
+                        <br />
+                        ・家族へ連絡（{tlContact || '171 / 家族グループ'}）
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>警戒レベル5</strong>
+                        <br />
+                        （緊急安全確保）
+                      </td>
+                      <td>
+                        ・すでに災害発生・切迫。屋外移動が危険な場合は建物2階以上・崖と反対側の部屋で直ちに命を守る行動をとる
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {tab === 'supports' && (
             <div className="prep-section">
               <p className="modal-intro">
@@ -468,6 +613,25 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
                   </p>
                 </div>
               </div>
+
+              {official?.seismicSubsidies && official.seismicSubsidies.length > 0 && (
+                <div className="prep-official-list">
+                  <h4>品川区「耐震化支援事業一覧」公式データ（CC BY 4.0 CSV）</h4>
+                  <div className="prep-criteria-list">
+                    {official.seismicSubsidies.map((s, idx) => (
+                      <div key={idx} className="prep-criteria-card">
+                        <p className="prep-criteria-body">{s.summary}</p>
+                        {s.docs && (
+                          <p className="prep-criteria-action">
+                            <strong>関連書類：</strong>
+                            {s.docs}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

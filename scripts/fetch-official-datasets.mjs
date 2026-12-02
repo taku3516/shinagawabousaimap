@@ -1077,6 +1077,152 @@ async function buildFirefightingAssets() {
   console.log(`[firefighting] wrote ${items.length} compact points -> ${outPath}`);
 }
 
+async function buildKitakuSupport() {
+  const storesUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/soumu/kitaku.shien.station_r7.3.31.csv';
+  const routesUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/tohokitakushiendoro.geojson';
+
+  const [storesRes, routesRes] = await Promise.all([
+    fetch(storesUrl),
+    fetch(routesUrl),
+  ]);
+  if (!storesRes.ok || !routesRes.ok) {
+    throw new Error('Failed to fetch kitaku support datasets');
+  }
+
+  const storesText = decodeCsvBuffer(await storesRes.arrayBuffer());
+  const rows = parseCsv(storesText);
+  const round5 = (n) => Math.round(n * 1e5) / 1e5;
+  const stores = [];
+  for (const r of rows) {
+    const name = (r[1] || '').trim();
+    const addr = (r[2] || '').trim();
+    const lat = Number(r[3]);
+    const lon = Number(r[4]);
+    if (!addr.includes('品川区')) continue;
+    if (!isNearShinagawa(lat, lon)) continue;
+    stores.push([round5(lon), round5(lat), name, addr]);
+  }
+
+  const routesGeo = await routesRes.json();
+  const outPath = path.join(OUT_DIR, 'shinagawa_kitaku_support.json');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      meta: {
+        sourceTitle:
+          '東京都総務局「都内災害時帰宅支援ステーション協力店舗一覧（R7.3.31）」 / 品川区「徒歩帰宅支援対象道路」',
+        license: 'CC BY 4.0',
+        updatedAt: '2025-03-31',
+        storeCount: stores.length,
+        routeCount: routesGeo.features?.length ?? 0,
+      },
+      routes: routesGeo,
+      stores,
+    })
+  );
+  console.log(
+    `[kitaku_support] wrote ${stores.length} stores & ${
+      routesGeo.features?.length ?? 0
+    } routes -> ${outPath}`
+  );
+}
+
+async function buildDisasterHospitals() {
+  const baseUrl =
+    'https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/kyotenbyoinlist';
+  const coopUrl =
+    'https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/renkeibyouinlist';
+
+  const features = [];
+  const processList = async (url, roleLabel) => {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const text = decodeCsvBuffer(await res.arrayBuffer());
+    const rows = parseCsv(text);
+    for (const r of rows) {
+      // Find cell containing 品川区
+      const addrIdx = r.findIndex((c) => c.includes('品川区'));
+      if (addrIdx < 1) continue;
+      const name = String(r[addrIdx - 1] || '').trim();
+      const addr = String(r[addrIdx] || '').trim();
+      const phone = String(r[addrIdx + 1] || '').trim();
+      if (!name || name.includes('病院名')) continue;
+      const fullAddr = addr.startsWith('東京都') ? addr : `東京都${addr}`;
+      const pos = await geocodeGsi(fullAddr);
+      if (!pos || !isNearShinagawa(pos.lat, pos.lon)) continue;
+      const beds = r.find((c, idx) => idx > addrIdx + 1 && /^\d{2,4}$/.test(c.trim()));
+      const helipad = r.some((c) => c.trim() === '〇' || c.trim() === '○');
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [pos.lon, pos.lat] },
+        properties: {
+          名称: name,
+          病院区分: roleLabel,
+          所在地: fullAddr,
+          電話番号: phone,
+          病床数目安: beds ? `${beds}床` : '情報なし',
+          ヘリポート: helipad ? 'あり' : 'なし／要確認',
+          役割:
+            roleLabel === '東京都災害拠点病院'
+              ? '重篤傷病者の受入れ・災害医療の中心拠点（24時間緊急対応）'
+              : '災害拠点病院と連携し中等症・専門医療等を担う拠点病院',
+        },
+      });
+    }
+  };
+
+  await processList(baseUrl, '東京都災害拠点病院');
+  await processList(coopUrl, '東京都災害拠点連携病院');
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_disaster_hospitals.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      metadata: {
+        sourceTitle: '東京都保健医療局「東京都の災害拠点病院・災害拠点連携病院一覧」',
+        sourceUrl: baseUrl,
+        license: 'CC BY 4.0',
+        count: features.length,
+      },
+      features,
+    })
+  );
+  console.log(`[disaster_hospitals] wrote ${features.length} hospitals -> ${outPath}`);
+}
+
+async function appendSeismicSubsidiesToPreparedness() {
+  const url =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/taishinka_servicelist.csv';
+  const prepPath = path.join(OUT_DIR, 'shinagawa_preparedness_official.json');
+  if (!fs.existsSync(prepPath)) return;
+  const prep = JSON.parse(fs.readFileSync(prepPath, 'utf8'));
+
+  const recs = await fetchCsvRecords(url);
+  const cleanText = (s) =>
+    String(s || '')
+      .replace(/\r?\n/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const seismicSubsidies = recs
+    .map((r) => {
+      const vals = Object.values(r);
+      const summary = cleanText(vals[0]);
+      const docs = cleanText(vals[1]);
+      return { summary, docs };
+    })
+    .filter((x) => x.summary && x.summary.length > 6);
+
+  prep.seismicSubsidies = seismicSubsidies;
+  fs.writeFileSync(prepPath, JSON.stringify(prep, null, 2));
+  console.log(
+    `[seismic_subsidies] appended ${seismicSubsidies.length} records -> ${prepPath}`
+  );
+}
+
 async function main() {
   await buildShelterDetails();
   await buildSandbags();
@@ -1093,6 +1239,9 @@ async function main() {
   await buildPoliceStations();
   await buildSchoolDistricts();
   await buildFirefightingAssets();
+  await buildKitakuSupport();
+  await buildDisasterHospitals();
+  await appendSeismicSubsidiesToPreparedness();
 }
 
 main().catch((err) => {

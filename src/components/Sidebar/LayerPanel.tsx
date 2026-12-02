@@ -40,6 +40,10 @@ import {
 } from '../../core/userPins';
 import type { User } from 'firebase/auth';
 import type { SyncStatus } from '../../core/firebaseSync';
+import {
+  fetchShinagawaJmaWarnings,
+  type ShinagawaJmaAlertState,
+} from '../../core/jmaWarningService';
 import { AuthSyncBar } from './AuthSyncBar';
 import {
   ChokaiDirectoryPanel,
@@ -178,6 +182,17 @@ export function LayerPanel({
     LayerCategory | 'all'
   >('all');
   const [query, setQuery] = useState('');
+  const [jmaAlert, setJmaAlert] = useState<ShinagawaJmaAlertState | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchShinagawaJmaWarnings().then((state) => {
+      if (active && state) setJmaAlert(state);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 標高ポップアップ等からピン追加が開始されたら自動でマイピンタブを開く
   useEffect(() => {
@@ -380,6 +395,23 @@ export function LayerPanel({
           </button>
         </div>
       </div>
+
+      {jmaAlert && (
+        <a
+          href={jmaAlert.officialUrl}
+          target="_blank"
+          rel="noreferrer"
+          className={`jma-live-banner is-${jmaAlert.highestSeverity}`}
+          title="気象庁公式 品川区の気象警報・注意報ページを開く"
+        >
+          <span className="jma-live-dot" />
+          <span className="jma-live-text">
+            {jmaAlert.items.length === 0
+              ? '気象庁ライブ（品川区）：発表中の警報・注意報なし'
+              : `気象庁ライブ（品川区）：${jmaAlert.items.map((i) => i.label).join('・')}`}
+          </span>
+        </a>
+      )}
 
       <AuthSyncBar
         firebaseEnabled={firebaseEnabled}

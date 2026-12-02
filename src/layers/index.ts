@@ -12,8 +12,10 @@ import { EmergencyRouteLayer } from './earthquake/EmergencyRouteLayer';
 import { FirefightingAssetsLayer } from './earthquake/FirefightingAssetsLayer';
 import { SeismicIntensityLayer } from './earthquake/SeismicIntensityLayer';
 import { StayAndEvacRouteLayer } from './earthquake/StayAndEvacRouteLayer';
+import { DisasterBaseHospitalLayer } from './facility/DisasterBaseHospitalLayer';
 import { DisasterRadioLayer } from './facility/DisasterRadioLayer';
 import { FireStationLayer } from './facility/FireStationLayer';
+import { KitakuSupportLayer } from './facility/KitakuSupportLayer';
 import { MedicalAidLayer } from './facility/MedicalAidLayer';
 import { ParkLayer } from './facility/ParkLayer';
 import { PoliceStationLayer } from './facility/PoliceStationLayer';
@@ -60,12 +62,14 @@ export function createDefaultLayers(): DisasterLayer[] {
     // 土砂災害
     new LandslideHazardLayer(),
 
-    // 避難所・二次避難所・給水・医療救護・一時滞在・消防・警察・Wi-Fi・防災無線・公園・鉄道
+    // 避難所・二次避難所・給水・災害拠点病院・医療救護・一時滞在・帰宅支援・消防・警察・Wi-Fi・防災無線・公園・鉄道
     new ShelterLayer(),
     new SecondaryShelterLayer(),
     new WaterStationLayer(),
+    new DisasterBaseHospitalLayer(),
     new MedicalAidLayer(),
     new TempStayFacilityLayer(),
+    new KitakuSupportLayer(),
     new FireStationLayer(),
     new PoliceStationLayer(),
     new PublicWifiLayer(),

@@ -144,6 +144,10 @@ export const DATA_SOURCES = {
     schoolDistrictsJson: `${BASE_URL}data/shinagawa_school_districts.json`,
     /** 品川区公式 防火水槽・消火栓・街頭消火器3種 コンパクトJSON（8,820点） */
     firefightingJson: `${BASE_URL}data/shinagawa_firefighting.json`,
+    /** 東京都 災害時帰宅支援ステーション（346店舗）＋ 品川区 徒歩帰宅支援対象道路 JSON */
+    kitakuSupportJson: `${BASE_URL}data/shinagawa_kitaku_support.json`,
+    /** 東京都保健医療局 災害拠点病院・災害拠点連携病院 GeoJSON（品川区内5病院） */
+    disasterHospitalsGeoJson: `${BASE_URL}data/shinagawa_disaster_hospitals.geojson`,
   },
 
   /**
