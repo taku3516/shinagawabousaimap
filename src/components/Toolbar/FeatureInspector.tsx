@@ -1,4 +1,4 @@
-import { ExternalLink, Eye, Info, RotateCcw, X } from 'lucide-react';
+import { ExternalLink, Eye, Info, RotateCcw, ShieldCheck, X } from 'lucide-react';
 import type { PickedFeatureInfo } from '../../core/types';
 
 interface FeatureInspectorProps {
@@ -7,6 +7,7 @@ interface FeatureInspectorProps {
   onClose: () => void;
   onFlyToGroundView: (longitude: number, latitude: number) => void;
   onExitGroundView: () => void;
+  onDiagnoseTarget?: (longitude: number, latitude: number, label: string) => void;
 }
 
 export function FeatureInspector({
@@ -15,6 +16,7 @@ export function FeatureInspector({
   onClose,
   onFlyToGroundView,
   onExitGroundView,
+  onDiagnoseTarget,
 }: FeatureInspectorProps) {
   if (!feature) return null;
 
@@ -45,9 +47,25 @@ export function FeatureInspector({
 
       {feature.groundViewTarget && (
         <div className="inspector-action-bar">
+          {onDiagnoseTarget && (
+            <button
+              type="button"
+              className="ground-view-btn"
+              onClick={() =>
+                onDiagnoseTarget(
+                  feature.groundViewTarget!.longitude,
+                  feature.groundViewTarget!.latitude,
+                  feature.title
+                )
+              }
+            >
+              <ShieldCheck size={15} />
+              <span>この地点の総合防災カルテを診断</span>
+            </button>
+          )}
           <button
             type="button"
-            className="ground-view-btn"
+            className={onDiagnoseTarget ? 'ground-view-exit-btn' : 'ground-view-btn'}
             onClick={() =>
               onFlyToGroundView(
                 feature.groundViewTarget!.longitude,
@@ -56,7 +74,7 @@ export function FeatureInspector({
             }
           >
             <Eye size={15} />
-            <span>この避難所の地上視点へ移動</span>
+            <span>地上視点（歩行目線）へ移動</span>
           </button>
 
           {isGroundViewActive && (

@@ -4,6 +4,7 @@ import { Loader2, LocateFixed, MapPin, MapPinOff, Ruler } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapCanvas, type MapClickLocation } from './components/MapCanvas';
 import { ReferenceModal } from './components/ReferenceModal';
+import type { ChokaiRecord } from './components/Sidebar/ChokaiDirectoryPanel';
 import { LayerPanel } from './components/Sidebar/LayerPanel';
 import type { PendingPinCoords } from './components/Sidebar/MyPinsPanel';
 import { ElevationPopup } from './components/Toolbar/ElevationPopup';
@@ -64,6 +65,7 @@ import {
   flyToPreset,
 } from './core/viewerFactory';
 import { createDefaultLayers } from './layers';
+import { ChokaiBorderLayer } from './layers/base/ChokaiBorderLayer';
 
 interface LocateToast {
   text: string;
@@ -98,6 +100,9 @@ export function App() {
   const [activePresetId, setActivePresetId] = useState(CAMERA_PRESETS[0].id);
   const [activeBaseMapId, setActiveBaseMapId] = useState(BASE_MAP_OPTIONS[0].id);
   const [pickedFeature, setPickedFeature] = useState<PickedFeatureInfo | null>(
+    null
+  );
+  const [selectedChokaiName, setSelectedChokaiName] = useState<string | null>(
     null
   );
   const [clickedElevation, setClickedElevation] =
@@ -903,6 +908,112 @@ export function App() {
     shelterGuideRef.current.clear(viewerRef.current);
   }, []);
 
+  const updateChokaiHighlight = useCallback(
+    (name: string | null) => {
+      setSelectedChokaiName(name);
+      const layer = layerManager.getLayerById('shinagawa-chokai-border');
+      if (layer instanceof ChokaiBorderLayer) {
+        layer.setHighlight(viewerRef.current, name);
+      }
+    },
+    [layerManager]
+  );
+
+  const handleFeaturePick = useCallback(
+    (feature: PickedFeatureInfo | null) => {
+      setPickedFeature(feature);
+      if (feature) {
+        // 地物詳細パネル表示時は標高ポップアップを自動で閉じて視認性を確保
+        setClickedElevation(null);
+        const chokaiProp = feature.properties.find(
+          (p) => p.key === '町会・自治会名'
+        );
+        updateChokaiHighlight(chokaiProp ? chokaiProp.value : null);
+      } else {
+        updateChokaiHighlight(null);
+      }
+    },
+    [updateChokaiHighlight]
+  );
+
+  const handleSelectChokai = useCallback(
+    (record: ChokaiRecord) => {
+      void layerManager
+        .setEnabled('shinagawa-chokai-border', true)
+        .then(() => {
+          updateChokaiHighlight(record.name);
+        });
+
+      setClickedElevation(null);
+      setIsGroundViewActive(false);
+      setPickedFeature({
+        title: record.name,
+        subtitle: `${record.region}（町会・自治会区域）`,
+        groundViewTarget: {
+          longitude: record.longitude,
+          latitude: record.latitude,
+          label: record.name,
+        },
+        properties: [
+          { key: '地域区分', value: record.region },
+          { key: '対象区域', value: record.addressArea },
+          { key: '地域危険度', value: record.regionalRisk },
+          { key: '液状化リスク', value: record.liquefaction },
+          { key: '想定震度（都心南部）', value: record.seismic },
+          { key: '最寄り避難所', value: record.nearestShelter },
+          ...(record.intro ? [{ key: '町会の紹介', value: record.intro }] : []),
+          ...(record.officialUrl
+            ? [{ key: '公式ページ', value: record.officialUrl }]
+            : []),
+        ],
+      });
+
+      if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+        viewerRef.current.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            record.longitude,
+            record.latitude - 0.0042,
+            620
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-45),
+            roll: 0,
+          },
+          duration: 1.1,
+        });
+      }
+    },
+    [layerManager, updateChokaiHighlight]
+  );
+
+  const handleDiagnoseChokai = useCallback(
+    (record: ChokaiRecord) => {
+      void layerManager
+        .setEnabled('shinagawa-chokai-border', true)
+        .then(() => {
+          updateChokaiHighlight(record.name);
+        });
+      runHazardDiagnosis(record.longitude, record.latitude, record.name);
+      if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+        viewerRef.current.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            record.longitude,
+            record.latitude - 0.005,
+            780
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-45),
+            roll: 0,
+          },
+          duration: 1.1,
+        });
+      }
+    },
+    [layerManager, runHazardDiagnosis, updateChokaiHighlight]
+  );
+
   const handleFocusShelter = useCallback((shelter: NearestShelter) => {
     setIsGroundViewActive(false);
     if (!viewerRef.current || viewerRef.current.isDestroyed()) return;
@@ -972,7 +1083,7 @@ export function App() {
       <MapCanvas
         layerManager={layerManager}
         onViewerReady={handleViewerReady}
-        onFeaturePick={setPickedFeature}
+        onFeaturePick={handleFeaturePick}
         onMapClickLocation={handleMapClickLocation}
       />
 
@@ -1013,14 +1124,23 @@ export function App() {
         onDiagnosePin={handleDiagnosePin}
         onFocusPin={handleFocusPin}
         onGroundViewPin={handleGroundViewPin}
+        selectedChokaiName={selectedChokaiName}
+        onSelectChokai={handleSelectChokai}
+        onDiagnoseChokai={handleDiagnoseChokai}
       />
 
       <FeatureInspector
         feature={pickedFeature}
         isGroundViewActive={isGroundViewActive}
-        onClose={() => setPickedFeature(null)}
+        onClose={() => {
+          setPickedFeature(null);
+          updateChokaiHighlight(null);
+        }}
         onFlyToGroundView={handleFlyToGroundView}
         onExitGroundView={handleExitGroundView}
+        onDiagnoseTarget={(lon, lat, label) =>
+          runHazardDiagnosis(lon, lat, label)
+        }
       />
 
       <HazardDiagnosisCard

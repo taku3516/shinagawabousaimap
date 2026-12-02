@@ -15,6 +15,7 @@ import {
   Share2,
   ShieldAlert,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -39,13 +40,17 @@ import {
 import type { User } from 'firebase/auth';
 import type { SyncStatus } from '../../core/firebaseSync';
 import { AuthSyncBar } from './AuthSyncBar';
+import {
+  ChokaiDirectoryPanel,
+  type ChokaiRecord,
+} from './ChokaiDirectoryPanel';
 import { LayerCard } from './LayerCard';
 import { MyPinsPanel, type PendingPinCoords } from './MyPinsPanel';
 
 const SIDEBAR_COLLAPSED_KEY = 'shinagawa-bousai-sidebar-collapsed-v1';
 const EXPANDED_CARDS_KEY = 'shinagawa-bousai-expanded-cards-v1';
 
-type PanelMode = 'layers' | 'pins';
+type PanelMode = 'layers' | 'chokai' | 'pins';
 
 interface LayerPanelProps {
   states: LayerRuntimeState[];
@@ -87,6 +92,9 @@ interface LayerPanelProps {
   onDiagnosePin: (pin: UserPin) => void;
   onFocusPin: (pin: UserPin) => void;
   onGroundViewPin: (pin: UserPin) => void;
+  selectedChokaiName: string | null;
+  onSelectChokai: (record: ChokaiRecord) => void;
+  onDiagnoseChokai: (record: ChokaiRecord) => void;
 }
 
 function loadInitialCollapsed(): boolean {
@@ -147,6 +155,9 @@ export function LayerPanel({
   onDiagnosePin,
   onFocusPin,
   onGroundViewPin,
+  selectedChokaiName,
+  onSelectChokai,
+  onDiagnoseChokai,
 }: LayerPanelProps) {
   const [collapsed, setCollapsed] = useState<boolean>(loadInitialCollapsed);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
@@ -410,8 +421,18 @@ export function LayerPanel({
             className={`mode-tab ${panelMode === 'layers' ? 'is-active' : ''}`}
             onClick={() => setPanelMode('layers')}
           >
-            <Layers size={14} />
-            <span>レイヤー ({activeCount}/{states.length})</span>
+            <Layers size={13} />
+            <span>レイヤー ({activeCount})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={panelMode === 'chokai'}
+            className={`mode-tab ${panelMode === 'chokai' ? 'is-active' : ''}`}
+            onClick={() => setPanelMode('chokai')}
+          >
+            <Users size={13} />
+            <span>町会</span>
           </button>
           <button
             type="button"
@@ -420,9 +441,9 @@ export function LayerPanel({
             className={`mode-tab ${panelMode === 'pins' ? 'is-active' : ''}`}
             onClick={() => setPanelMode('pins')}
           >
-            <MapPin size={14} />
+            <MapPin size={13} />
             <span>
-              マイピン ({visiblePinCount}/{pins.length})
+              ピン ({visiblePinCount}/{pins.length})
             </span>
           </button>
         </div>
@@ -554,6 +575,22 @@ export function LayerPanel({
             )}
           </div>
         </>
+      ) : panelMode === 'chokai' ? (
+        <ChokaiDirectoryPanel
+          selectedChokaiName={selectedChokaiName}
+          onSelectChokai={(rec) => {
+            onSelectChokai(rec);
+            if (window.innerWidth <= 768) {
+              updateCollapsed(true);
+            }
+          }}
+          onDiagnoseChokai={(rec) => {
+            onDiagnoseChokai(rec);
+            if (window.innerWidth <= 768) {
+              updateCollapsed(true);
+            }
+          }}
+        />
       ) : (
         <MyPinsPanel
           pins={pins}

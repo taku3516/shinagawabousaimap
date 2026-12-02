@@ -376,6 +376,10 @@ export class LayerManager {
     return this.snapshot;
   }
 
+  getLayerById(id: string): DisasterLayer | undefined {
+    return this.states.get(id)?.layer;
+  }
+
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     listener(this.snapshot);

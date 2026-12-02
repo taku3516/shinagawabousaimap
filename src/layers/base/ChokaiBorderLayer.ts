@@ -82,9 +82,26 @@ export class ChokaiBorderLayer implements DisasterLayer {
 
   private polygonItems: Array<{
     entity: Cesium.Entity;
+    name: string;
     paletteColor: Cesium.Color;
   }> = [];
   private labelEntities: Cesium.Entity[] = [];
+  private lastParams: Record<string, unknown> = {
+    opacity: 0.35,
+    colorByGroup: true,
+    showLabels: true,
+  };
+  private highlightedName: string | null = null;
+
+  /**
+   * 選択中の町会ポリゴンを地図上で強調ハイライトする
+   */
+  setHighlight(viewer: Cesium.Viewer | null, name: string | null): void {
+    this.highlightedName = name;
+    if (viewer && !viewer.isDestroyed()) {
+      this.update(viewer, this.lastParams);
+    }
+  }
 
   async init(viewer: Cesium.Viewer): Promise<void> {
     const res = await fetch(DATA_SOURCES.localBoundaries.chokaiGeoJson);
@@ -100,8 +117,14 @@ export class ChokaiBorderLayer implements DisasterLayer {
           名称?: string;
           地域区分?: string;
           対象区域?: string;
+          地域危険度?: string;
+          液状化リスク?: string;
+          想定震度_都心南部?: string;
+          最寄り避難所?: string;
           町会の紹介?: string;
           公式ページ?: string;
+          _lon?: number;
+          _lat?: number;
         };
         geometry?:
           | { type: 'Polygon'; coordinates: number[][][] }
@@ -112,19 +135,19 @@ export class ChokaiBorderLayer implements DisasterLayer {
     if (viewer.isDestroyed()) return;
 
     const features = geojson.features ?? [];
-    const items: Array<{ entity: Cesium.Entity; paletteColor: Cesium.Color }> =
-      [];
+    const items: Array<{
+      entity: Cesium.Entity;
+      name: string;
+      paletteColor: Cesium.Color;
+    }> = [];
     const labels: Cesium.Entity[] = [];
 
     for (let i = 0; i < features.length; i++) {
       const f = features[i];
       if (!f.geometry) continue;
 
-      const name = f.properties?.名称 || `町会・自治会 #${i + 1}`;
-      const region = f.properties?.地域区分;
-      const addressArea = f.properties?.対象区域;
-      const intro = f.properties?.町会の紹介;
-      const officialUrl = f.properties?.公式ページ;
+      const props = f.properties ?? {};
+      const name = props.名称 || `町会・自治会 #${i + 1}`;
       const paletteCss = CHOKAI_PALETTE[i % CHOKAI_PALETTE.length];
       const paletteColor = Cesium.Color.fromCssColorString(paletteCss);
 
@@ -190,14 +213,23 @@ export class ChokaiBorderLayer implements DisasterLayer {
           properties: {
             種別: '町会・自治会区域',
             町会・自治会名: name,
-            ...(region ? { 地域区分: region } : {}),
-            ...(addressArea ? { 対象区域: addressArea } : {}),
-            ...(intro ? { 町会の紹介: intro } : {}),
-            ...(officialUrl ? { 公式ページ: officialUrl } : {}),
+            ...(props.地域区分 ? { 地域区分: props.地域区分 } : {}),
+            ...(props.対象区域 ? { 対象区域: props.対象区域 } : {}),
+            ...(props.地域危険度 ? { 地域危険度: props.地域危険度 } : {}),
+            ...(props.液状化リスク ? { 液状化リスク: props.液状化リスク } : {}),
+            ...(props.想定震度_都心南部
+              ? { '想定震度（都心南部）': props.想定震度_都心南部 }
+              : {}),
+            ...(props.最寄り避難所 ? { 最寄り避難所: props.最寄り避難所 } : {}),
+            ...(props.町会の紹介 ? { 町会の紹介: props.町会の紹介 } : {}),
+            ...(props.公式ページ ? { 公式ページ: props.公式ページ } : {}),
+            ...(typeof props._lon === 'number' && typeof props._lat === 'number'
+              ? { _isShelter: true, _lon: props._lon, _lat: props._lat }
+              : {}),
           },
         });
 
-        items.push({ entity, paletteColor });
+        items.push({ entity, name, paletteColor });
       }
 
       if (labelCenter) {
@@ -230,7 +262,8 @@ export class ChokaiBorderLayer implements DisasterLayer {
     this.labelEntities = labels;
   }
 
-  update(_viewer: Cesium.Viewer, params: Record<string, unknown>): void {
+  update(viewer: Cesium.Viewer, params: Record<string, unknown>): void {
+    this.lastParams = { ...params };
     const opacity = typeof params.opacity === 'number' ? params.opacity : 0.35;
     const colorByGroup =
       typeof params.colorByGroup === 'boolean' ? params.colorByGroup : true;
@@ -243,16 +276,28 @@ export class ChokaiBorderLayer implements DisasterLayer {
     const borderColor = Cesium.Color.fromCssColorString('#fde047').withAlpha(
       Math.min(1, opacity + 0.5)
     );
+    const highlightColor = Cesium.Color.fromCssColorString('#0017c1');
 
     for (const item of this.polygonItems) {
+      const isSelected =
+        this.highlightedName !== null && item.name === this.highlightedName;
       if (item.entity.polygon) {
         item.entity.polygon.material = new Cesium.ColorMaterialProperty(
-          colorByGroup ? item.paletteColor.withAlpha(opacity) : uniformFill
+          isSelected
+            ? highlightColor.withAlpha(Math.max(opacity + 0.25, 0.52))
+            : colorByGroup
+            ? item.paletteColor.withAlpha(opacity)
+            : uniformFill
         );
       }
       if (item.entity.polyline) {
+        item.entity.polyline.width = new Cesium.ConstantProperty(
+          isSelected ? 5.0 : 2.2
+        );
         item.entity.polyline.material = new Cesium.ColorMaterialProperty(
-          colorByGroup
+          isSelected
+            ? highlightColor
+            : colorByGroup
             ? item.paletteColor.withAlpha(Math.min(1, opacity + 0.55))
             : borderColor
         );
@@ -261,6 +306,10 @@ export class ChokaiBorderLayer implements DisasterLayer {
 
     for (const labelEntity of this.labelEntities) {
       labelEntity.show = showLabels;
+    }
+
+    if (!viewer.isDestroyed()) {
+      viewer.scene.requestRender();
     }
   }
 

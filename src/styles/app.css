@@ -3274,3 +3274,110 @@ a:focus-visible {
     color: #686e7d;
   }
 }
+
+/* ===== Chokai Directory Panel (町会検索タブ) ===== */
+.chokai-directory-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: #ffffff;
+}
+
+.chokai-region-tabs {
+  padding-top: 4px;
+  padding-bottom: 8px;
+}
+
+.chokai-list-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.chokai-list-card:hover {
+  border-color: var(--dads-blue-400);
+}
+
+.chokai-list-card.is-selected {
+  border-color: var(--dads-blue-900);
+  background: var(--dads-blue-50);
+  box-shadow: 0 2px 8px rgba(0, 23, 193, 0.12);
+}
+
+.chokai-list-main {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.chokai-list-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chokai-list-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.chokai-region-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--dads-blue-50);
+  border: 1px solid var(--dads-blue-200);
+  color: var(--dads-blue-900);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chokai-list-area {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.chokai-list-risk {
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dads-blue-900);
+}
+
+.chokai-list-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .chokai-directory-panel {
+    flex: none;
+  }
+
+  .chokai-list-name {
+    font-size: 14px;
+  }
+
+  .chokai-list-area {
+    font-size: 12.5px;
+  }
+
+  .chokai-list-risk {
+    font-size: 11.5px;
+  }
+}
