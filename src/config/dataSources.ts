@@ -108,8 +108,8 @@ export const DATA_SOURCES = {
   localBoundaries: {
     /** 令和2年国勢調査 品川区 町丁・字等別境界 TopoJSON（全131町丁目） */
     chochomokuTopoJson: `${BASE_URL}data/shinagawa_chochomoku.topojson`,
-    /** 品川区 町会・自治会区域 GeoJSON（全203区域・アップロードKML由来） */
-    chokaiGeoJson: `${BASE_URL}data/shinagawa_chokai.geojson`,
+    /** 品川区 町会・自治会区域 GeoJSON（全203区域・品川区公式13地域順） */
+    chokaiGeoJson: `${BASE_URL}data/shinagawa_chokai.geojson?v=20261202`,
     /** 東京都公式 250mメッシュ液状化PL値・沈下量 GeoJSON（品川区周辺621メッシュ） */
     liquefaction250mGeoJson: `${BASE_URL}data/shinagawa_liquefaction_250m.geojson`,
     /** 東京都都市整備局 第9回地域危険度測定調査（品川区全130町丁目 ランク1〜5） */

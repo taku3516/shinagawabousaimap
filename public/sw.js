@@ -1,9 +1,9 @@
 /* 品川区 3D防災マップ 災害時オフライン対応 Service Worker
- * - アプリシェル（HTML / JS / CSS / アイコン / manifest）: Network First + Cache Fallback
- * - ローカル公式ハザードデータ（/data/*.geojson, *.topojson, *.json）: Stale-While-Revalidate
+ * - アプリシェルおよびローカル公式データ（/data/*）: Network First + Cache Fallback
+ *   （オンライン時は常に最新版を取得し、災害時オフラインのみキャッシュから復元）
  * - 外部タイル・Firebase Auth / Firestore は干渉せず素通し
  */
-const CACHE_NAME = 'shinagawa-bousai-v1';
+const CACHE_NAME = 'shinagawa-bousai-v2';
 
 const PRECACHE_ASSETS = [
   './',
@@ -47,27 +47,7 @@ self.addEventListener('fetch', (event) => {
   // 同一オリジン（GitHub Pages / localhost）のみキャッシュ対象。Firebase・外部タイルは素通し
   if (url.origin !== self.location.origin) return;
 
-  // ローカル同梱の公式ハザードデータ（/data/ 配下）は Stale-While-Revalidate
-  if (url.pathname.includes('/data/')) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(req).then((cached) => {
-          const networkFetch = fetch(req)
-            .then((res) => {
-              if (res && res.ok) {
-                cache.put(req, res.clone());
-              }
-              return res;
-            })
-            .catch(() => cached);
-          return cached || networkFetch;
-        })
-      )
-    );
-    return;
-  }
-
-  // アプリ本体（HTML / JS / CSS / Cesium 静的アセット）は Network First + Cache Fallback
+  // アプリ本体およびローカル公式データ（/data/ 配下）はすべて Network First + Cache Fallback
   event.respondWith(
     fetch(req)
       .then((res) => {
