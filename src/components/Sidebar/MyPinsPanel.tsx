@@ -1,5 +1,6 @@
 import {
   Crosshair,
+  Download,
   Edit3,
   Eye,
   EyeOff,
@@ -8,8 +9,10 @@ import {
   MapPin,
   Plus,
   Search,
+  ShieldCheck,
   Tag,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -45,6 +48,8 @@ interface MyPinsPanelProps {
   onSetManyPinsVisible: (ids: string[], visible: boolean) => void;
   onToggleTagVisible: (tag: string) => void;
   onToggleGlobalVisible: () => void;
+  onImportPins: (pins: UserPin[]) => number;
+  onDiagnosePin: (pin: UserPin) => void;
   onFocusPin: (pin: UserPin) => void;
   onGroundViewPin: (pin: UserPin) => void;
 }
@@ -63,11 +68,15 @@ export function MyPinsPanel({
   onSetManyPinsVisible,
   onToggleTagVisible,
   onToggleGlobalVisible,
+  onImportPins,
+  onDiagnosePin,
   onFocusPin,
   onGroundViewPin,
 }: MyPinsPanelProps) {
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [editingPin, setEditingPin] = useState<UserPin | null>(null);
+  const [ioMessage, setIoMessage] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   // 住所検索状態
   const [addressQuery, setAddressQuery] = useState('');
@@ -132,6 +141,92 @@ export function MyPinsPanel({
       latitude: cand.latitude,
       suggestedAddress: cand.title,
     });
+  };
+
+  const handleExportPins = () => {
+    if (pins.length === 0) return;
+    const payload = {
+      app: 'shinagawa-bousai-3d',
+      exportedAt: new Date().toISOString(),
+      pins,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    a.href = url;
+    a.download = `shinagawa-bousai-pins-${dateStr}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setIoMessage(`${pins.length} 件のマイピンを JSON 書き出ししました`);
+  };
+
+  const handleImportFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result ?? '')) as unknown;
+        const rawList = Array.isArray(parsed)
+          ? parsed
+          : parsed && typeof parsed === 'object' && Array.isArray((parsed as { pins?: unknown }).pins)
+          ? (parsed as { pins: unknown[] }).pins
+          : null;
+
+        if (!rawList) {
+          setIoMessage('読み込み失敗: マイピン JSON 形式ではありません');
+          return;
+        }
+
+        const valid: UserPin[] = rawList
+          .filter(
+            (p): p is UserPin =>
+              Boolean(p) &&
+              typeof (p as UserPin).name === 'string' &&
+              typeof (p as UserPin).longitude === 'number' &&
+              typeof (p as UserPin).latitude === 'number'
+          )
+          .map((p, idx) => ({
+            id:
+              typeof p.id === 'string' && p.id.trim()
+                ? p.id
+                : `pin-import-${Date.now()}-${idx}`,
+            name: p.name.trim() || 'インポートピン',
+            tags: Array.isArray(p.tags)
+              ? p.tags.filter((t): t is string => typeof t === 'string')
+              : [],
+            color: typeof p.color === 'string' ? p.color : '#f43f5e',
+            note: typeof p.note === 'string' ? p.note : '',
+            longitude: p.longitude,
+            latitude: p.latitude,
+            visible: p.visible !== false,
+            createdAt:
+              typeof p.createdAt === 'string'
+                ? p.createdAt
+                : new Date().toISOString(),
+          }));
+
+        if (valid.length === 0) {
+          setIoMessage('有効なピンデータが見つかりませんでした');
+          return;
+        }
+
+        const added = onImportPins(valid);
+        setIoMessage(
+          added > 0
+            ? `${added} 件のマイピンを取り込みました`
+            : 'すでに同じピンが登録済みでした（新規追加 0 件）'
+        );
+      } catch {
+        setIoMessage('読み込み失敗: JSON ファイルを解析できませんでした');
+      }
+    };
+    reader.readAsText(file);
   };
 
   // 全ピンからユニークなタグ一覧を抽出
@@ -490,6 +585,36 @@ export function MyPinsPanel({
         </div>
       )}
 
+      <div className="pin-io-bar" aria-label="マイピン共有・バックアップ">
+        <button
+          type="button"
+          className="bulk-action-btn"
+          disabled={pins.length === 0}
+          onClick={handleExportPins}
+          title="登録済みマイピンをJSONファイルに書き出して家族共有・バックアップ"
+        >
+          <Download size={12} />
+          <span>JSON 書き出し</span>
+        </button>
+        <button
+          type="button"
+          className="bulk-action-btn"
+          onClick={() => importInputRef.current?.click()}
+          title="JSONファイルからマイピンを追加取り込み（既存ピンは保持されます）"
+        >
+          <Upload size={12} />
+          <span>JSON 読み込み</span>
+        </button>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          style={{ display: 'none' }}
+          onChange={handleImportFileChange}
+        />
+      </div>
+      {ioMessage && <div className="pin-io-message">{ioMessage}</div>}
+
       {allUsedTags.length > 0 && (
         <div className="pin-tag-section">
           <div className="pin-tag-section-hint">
@@ -617,6 +742,15 @@ export function MyPinsPanel({
                   </div>
                 </div>
                 <div className="pin-list-actions">
+                  <button
+                    type="button"
+                    className="icon-btn is-diagnose-btn"
+                    title="この地点の総合防災カルテを診断"
+                    aria-label={`${pin.name}の防災カルテ`}
+                    onClick={() => onDiagnosePin(pin)}
+                  >
+                    <ShieldCheck size={14} />
+                  </button>
                   <button
                     type="button"
                     className={`icon-btn ${

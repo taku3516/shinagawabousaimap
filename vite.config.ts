@@ -5,6 +5,21 @@ import cesium from 'vite-plugin-cesium';
 export default defineConfig(({ mode }) => ({
   base: mode === 'development' ? '/' : '/shinagawabousaimap/',
   plugins: [react(), cesium()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('firebase')) return 'vendor-firebase';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('@mapbox/vector-tile') || id.includes('pbf')) {
+            return 'vendor-vector';
+          }
+          if (id.includes('react')) return 'vendor-react';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     open: false,

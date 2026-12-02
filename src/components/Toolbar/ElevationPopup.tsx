@@ -1,16 +1,18 @@
-import { Loader2, MapPin, Mountain, X } from 'lucide-react';
+import { Loader2, MapPin, Mountain, ShieldCheck, X } from 'lucide-react';
 import type { ClickedElevationInfo } from '../../core/types';
 
 interface ElevationPopupProps {
   info: ClickedElevationInfo | null;
   onClose: () => void;
   onAddPinHere: (longitude: number, latitude: number) => void;
+  onDiagnoseHere: (longitude: number, latitude: number) => void;
 }
 
 export function ElevationPopup({
   info,
   onClose,
   onAddPinHere,
+  onDiagnoseHere,
 }: ElevationPopupProps) {
   if (!info) return null;
 
@@ -86,14 +88,24 @@ export function ElevationPopup({
         <div className="elevation-source">出典: {info.sourceLabel}</div>
       )}
 
-      <button
-        type="button"
-        className="elevation-pin-btn"
-        onClick={() => onAddPinHere(info.longitude, info.latitude)}
-      >
-        <MapPin size={13} />
-        <span>この地点にマイピンを立てる</span>
-      </button>
+      <div className="elevation-actions-row">
+        <button
+          type="button"
+          className="elevation-pin-btn"
+          onClick={() => onDiagnoseHere(info.longitude, info.latitude)}
+        >
+          <ShieldCheck size={13} />
+          <span>防災カルテ診断</span>
+        </button>
+        <button
+          type="button"
+          className="elevation-pin-btn is-secondary"
+          onClick={() => onAddPinHere(info.longitude, info.latitude)}
+        >
+          <MapPin size={13} />
+          <span>マイピン登録</span>
+        </button>
+      </div>
     </div>
   );
 }

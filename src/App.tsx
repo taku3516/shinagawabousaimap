@@ -8,6 +8,8 @@ import { LayerPanel } from './components/Sidebar/LayerPanel';
 import type { PendingPinCoords } from './components/Sidebar/MyPinsPanel';
 import { ElevationPopup } from './components/Toolbar/ElevationPopup';
 import { FeatureInspector } from './components/Toolbar/FeatureInspector';
+import { HazardDiagnosisCard } from './components/Toolbar/HazardDiagnosisCard';
+import { MiniLegend } from './components/Toolbar/MiniLegend';
 import { BASE_MAP_OPTIONS, CAMERA_PRESETS } from './config/appConfig';
 import { LayerManager } from './core/LayerManager';
 import {
@@ -15,6 +17,12 @@ import {
   isWithinShinagawaRoughBounds,
 } from './core/currentLocationMarker';
 import { fetchElevationAt } from './core/elevationService';
+import {
+  diagnoseHazardAt,
+  type HazardDiagnosisReport,
+  type NearestShelter,
+} from './core/hazardDiagnosisService';
+import { ShelterGuideRenderer } from './core/shelterGuideRenderer';
 import {
   isFirebaseConfigured,
   loadCloudSyncState,
@@ -68,7 +76,11 @@ export function App() {
   const locationRendererRef = useRef<CurrentLocationRenderer>(
     new CurrentLocationRenderer()
   );
+  const shelterGuideRef = useRef<ShelterGuideRenderer>(
+    new ShelterGuideRenderer()
+  );
   const elevationAbortRef = useRef<AbortController | null>(null);
+  const diagnosisAbortRef = useRef<AbortController | null>(null);
   const locateToastTimerRef = useRef<number | null>(null);
 
   const [layerStates, setLayerStates] = useState<LayerRuntimeState[]>(() =>
@@ -84,9 +96,19 @@ export function App() {
   const [isGroundViewActive, setIsGroundViewActive] = useState(false);
   const [showReferences, setShowReferences] = useState(false);
 
+  // 総合防災カルテ＋最寄り避難所3Dガイドライン状態
+  const [diagnosisLoading, setDiagnosisLoading] = useState(false);
+  const [diagnosisReport, setDiagnosisReport] =
+    useState<HazardDiagnosisReport | null>(null);
+  const [shelterGuideVisible, setShelterGuideVisible] = useState(false);
+
   // 現在地ボタン状態
   const [isLocating, setIsLocating] = useState(false);
   const [locateToast, setLocateToast] = useState<LocateToast | null>(null);
+  const [lastCurrentLocation, setLastCurrentLocation] = useState<{
+    longitude: number;
+    latitude: number;
+  } | null>(null);
 
   // Firebase Google認証・クラウド同期状態
   const firebaseEnabled = useMemo(() => isFirebaseConfigured(), []);
@@ -316,10 +338,12 @@ export function App() {
   useEffect(() => {
     return () => {
       elevationAbortRef.current?.abort();
+      diagnosisAbortRef.current?.abort();
       if (locateToastTimerRef.current !== null) {
         window.clearTimeout(locateToastTimerRef.current);
       }
       locationRendererRef.current.clear(viewerRef.current);
+      shelterGuideRef.current.clear(viewerRef.current);
     };
   }, []);
 
@@ -348,6 +372,7 @@ export function App() {
       (pos) => {
         setIsLocating(false);
         const { longitude, latitude, accuracy } = pos.coords;
+        setLastCurrentLocation({ longitude, latitude });
         const viewer = viewerRef.current;
         if (viewer && !viewer.isDestroyed()) {
           locationRendererRef.current.show(viewer, {
@@ -603,6 +628,118 @@ export function App() {
     }));
   }, []);
 
+  const handleImportPins = useCallback((incoming: UserPin[]): number => {
+    const existingIds = new Set(userPinsRef.current.map((p) => p.id));
+    const uniqueNew = incoming.filter((p) => !existingIds.has(p.id));
+    if (uniqueNew.length > 0) {
+      setUserPins((prev) => [...uniqueNew, ...prev]);
+    }
+    return uniqueNew.length;
+  }, []);
+
+  const runHazardDiagnosis = useCallback(
+    (longitude: number, latitude: number, label: string) => {
+      diagnosisAbortRef.current?.abort();
+      const controller = new AbortController();
+      diagnosisAbortRef.current = controller;
+
+      setClickedElevation(null);
+      setPickedFeature(null);
+      setDiagnosisLoading(true);
+      setDiagnosisReport(null);
+
+      void diagnoseHazardAt(longitude, latitude, label, controller.signal)
+        .then((report) => {
+          if (controller.signal.aborted) return;
+          setDiagnosisReport(report);
+          setDiagnosisLoading(false);
+          setShelterGuideVisible(true);
+          if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+            shelterGuideRef.current.show(
+              viewerRef.current,
+              report.longitude,
+              report.latitude,
+              report.nearestShelters
+            );
+          }
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          console.error('[HazardDiagnosis] 診断エラー:', err);
+          setDiagnosisLoading(false);
+        });
+    },
+    []
+  );
+
+  const handleDiagnosePin = useCallback(
+    (pin: UserPin) => {
+      runHazardDiagnosis(pin.longitude, pin.latitude, pin.name);
+      if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+        viewerRef.current.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            pin.longitude,
+            pin.latitude - 0.005,
+            780
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-45),
+            roll: 0,
+          },
+          duration: 1.1,
+        });
+      }
+    },
+    [runHazardDiagnosis]
+  );
+
+  const handleToggleShelterGuide = useCallback(() => {
+    setShelterGuideVisible((prev) => {
+      const next = !prev;
+      const viewer = viewerRef.current;
+      if (viewer && !viewer.isDestroyed()) {
+        if (next && diagnosisReport) {
+          shelterGuideRef.current.show(
+            viewer,
+            diagnosisReport.longitude,
+            diagnosisReport.latitude,
+            diagnosisReport.nearestShelters
+          );
+        } else {
+          shelterGuideRef.current.clear(viewer);
+        }
+      }
+      return next;
+    });
+  }, [diagnosisReport]);
+
+  const handleCloseDiagnosis = useCallback(() => {
+    diagnosisAbortRef.current?.abort();
+    setDiagnosisLoading(false);
+    setDiagnosisReport(null);
+    setShelterGuideVisible(false);
+    shelterGuideRef.current.clear(viewerRef.current);
+  }, []);
+
+  const handleFocusShelter = useCallback((shelter: NearestShelter) => {
+    setIsGroundViewActive(false);
+    if (!viewerRef.current || viewerRef.current.isDestroyed()) return;
+    viewerRef.current.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(
+        shelter.longitude,
+        shelter.latitude - 0.004,
+        560
+      ),
+      orientation: {
+        heading: Cesium.Math.toRadians(0),
+        pitch: Cesium.Math.toRadians(-42),
+        roll: 0,
+      },
+      duration: 1.1,
+    });
+  }, []);
+
   const handleFocusPin = useCallback((pin: UserPin) => {
     setIsGroundViewActive(false);
     if (!viewerRef.current || viewerRef.current.isDestroyed()) return;
@@ -685,6 +822,8 @@ export function App() {
         onSetManyPinsVisible={handleSetManyPinsVisible}
         onToggleTagVisible={handleToggleTagVisible}
         onToggleGlobalPinsVisible={handleToggleGlobalPinsVisible}
+        onImportPins={handleImportPins}
+        onDiagnosePin={handleDiagnosePin}
         onFocusPin={handleFocusPin}
         onGroundViewPin={handleGroundViewPin}
       />
@@ -697,13 +836,48 @@ export function App() {
         onExitGroundView={handleExitGroundView}
       />
 
+      <HazardDiagnosisCard
+        loading={diagnosisLoading}
+        report={diagnosisReport}
+        guideVisible={shelterGuideVisible}
+        onToggleGuide={handleToggleShelterGuide}
+        onFocusShelter={handleFocusShelter}
+        onGroundViewShelter={(s) =>
+          handleFlyToGroundView(s.longitude, s.latitude)
+        }
+        onClose={handleCloseDiagnosis}
+      />
+
       <ElevationPopup
         info={clickedElevation}
         onClose={() => setClickedElevation(null)}
         onAddPinHere={handleAddPinFromElevation}
+        onDiagnoseHere={(lon, lat) =>
+          runHazardDiagnosis(lon, lat, '選択した地点')
+        }
       />
 
+      <MiniLegend states={layerStates} />
+
       <div className="map-floating-controls">
+        {lastCurrentLocation && (
+          <button
+            type="button"
+            className="floating-circle-btn is-diagnose-float"
+            onClick={() =>
+              runHazardDiagnosis(
+                lastCurrentLocation.longitude,
+                lastCurrentLocation.latitude,
+                '現在地'
+              )
+            }
+            title="現在地の総合防災カルテを診断"
+            aria-label="現在地の総合防災カルテを診断"
+          >
+            <MapPin size={19} style={{ display: 'none' }} />
+            <span className="floating-diagnose-label">診断</span>
+          </button>
+        )}
         {userPins.length > 0 && (
           <button
             type="button"

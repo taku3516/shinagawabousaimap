@@ -77,6 +77,8 @@ interface LayerPanelProps {
   onSetManyPinsVisible: (ids: string[], visible: boolean) => void;
   onToggleTagVisible: (tag: string) => void;
   onToggleGlobalPinsVisible: () => void;
+  onImportPins: (pins: UserPin[]) => number;
+  onDiagnosePin: (pin: UserPin) => void;
   onFocusPin: (pin: UserPin) => void;
   onGroundViewPin: (pin: UserPin) => void;
 }
@@ -133,6 +135,8 @@ export function LayerPanel({
   onSetManyPinsVisible,
   onToggleTagVisible,
   onToggleGlobalPinsVisible,
+  onImportPins,
+  onDiagnosePin,
   onFocusPin,
   onGroundViewPin,
 }: LayerPanelProps) {
@@ -528,6 +532,8 @@ export function LayerPanel({
           onSetManyPinsVisible={onSetManyPinsVisible}
           onToggleTagVisible={onToggleTagVisible}
           onToggleGlobalVisible={onToggleGlobalPinsVisible}
+          onImportPins={onImportPins}
+          onDiagnosePin={onDiagnosePin}
           onFocusPin={onFocusPin}
           onGroundViewPin={onGroundViewPin}
         />
