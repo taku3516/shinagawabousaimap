@@ -240,6 +240,11 @@ export const OFFICIAL_REFERENCES = [
     note: '3D建築物・洪水3D・高潮3D・避難施設オープンデータ（CC BY 4.0）',
   },
   {
+    title: '東京都オープンデータカタログ（品川区・東京都水道局）',
+    url: 'https://catalog.data.metro.tokyo.lg.jp/organization/t131091',
+    note: '避難所詳細・水防用土のう置場・一時滞在施設・給水拠点一覧（CC BY 4.0）',
+  },
+  {
     title: '国土地理院 ハザードマップポータルサイト',
     url: 'https://disaportal.gsi.go.jp/hazardmap/copyright/opendata.html',
     note: '重ねるハザードマップ オープンデータタイル',

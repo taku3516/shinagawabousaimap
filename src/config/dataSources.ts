@@ -116,6 +116,16 @@ export const DATA_SOURCES = {
     regionalRiskJson: `${BASE_URL}data/shinagawa_regional_risk.json`,
     /** 東京都総務局 令和4年度首都直下地震等被害想定 想定震度分布 GeoJSON（3シナリオ） */
     seismicIntensityGeoJson: `${BASE_URL}data/shinagawa_seismic_intensity.geojson`,
+    /** 品川区公式 避難所詳細属性 JSON（対象町丁目・対象町会・電話番号・海抜・災害別対応） */
+    shelterDetailsJson: `${BASE_URL}data/shinagawa_shelter_details.json`,
+    /** 品川区公式 水防用土のう置場一覧 GeoJSON（54カ所・設置個数付） */
+    sandbagsGeoJson: `${BASE_URL}data/shinagawa_sandbags.geojson`,
+    /** 品川区公式 帰宅困難者 一時滞在施設一覧 GeoJSON */
+    tempStayGeoJson: `${BASE_URL}data/shinagawa_temp_stay.geojson`,
+    /** 東京都水道局 災害時給水ステーション GeoJSON（令和7年12月更新） */
+    waterStationsGeoJson: `${BASE_URL}data/shinagawa_water_stations.geojson`,
+    /** 品川区公式 医療救護所一覧 GeoJSON（緊急7カ所＋学校13カ所） */
+    medicalAidGeoJson: `${BASE_URL}data/shinagawa_medical_aid.geojson`,
   },
 
   /**

@@ -4,24 +4,48 @@ import type { DisasterLayer } from '../../core/types';
 
 type ShelterFilter = 'all' | 'wide' | 'local';
 
+interface ShelterDetailRecord {
+  name: string;
+  category: string;
+  address: string;
+  phone: string;
+  targetArea: string;
+  targetChokai: string;
+  elevationM: number | null;
+  buildingHeightM: number | null;
+  capacity: number | null;
+  supportedHazards: string[];
+}
+
+function normalizeShelterKey(name: string): string {
+  return String(name || '')
+    .normalize('NFKC')
+    .replace(/^品川区立/, '')
+    .replace(/^区立/, '')
+    .replace(/[\s　]/g, '')
+    .trim();
+}
+
 /**
- * 品川区 避難施設・広域避難場所レイヤー（PLATEAU公式 131施設 GeoJSON）
+ * 品川区 避難施設・広域避難場所レイヤー（PLATEAU公式 131施設 GeoJSON + 品川区公式避難所CSV属性統合）
  * 各施設を3D空間上にピン＆垂直ポール＋ラベルで立体配置し、
- * クリックで収容人数・住所・施設種別を確認できます。
+ * クリックで収容人数・住所・対象町丁目・対象町会・災害別対応可否・電話番号・海抜を確認できます。
  */
 export class ShelterLayer implements DisasterLayer {
   readonly id = 'shinagawa-shelters';
   readonly name = '品川区 避難所・広域避難場所（131施設）';
   readonly category = 'facility' as const;
   readonly description =
-    '品川区内の指定避難所（小中学校等）および広域避難場所（大井競馬場・しながわ区民公園等）を3Dピンで表示します。ピンをクリックすると収容人数や住所の確認、地上視点（歩行目線）への移動ができます。';
+    '品川区内の指定避難所（小中学校等）および広域避難場所（大井競馬場・しながわ区民公園等）を3Dピンで表示します。品川区公式オープンデータと統合し、対象町丁目・対象町会・災害別対応可否・電話番号・海抜を確認できます。';
   readonly provenance = {
     dataReliability: 'verified' as const,
-    sourceTitle: '品川区 / Project PLATEAU 避難施設オープンデータ（131施設）',
+    sourceTitle:
+      '品川区「災害時等の避難所・広域避難場所」オープンデータ（CC BY 4.0） / Project PLATEAU',
     sourceUrl: 'https://bosai.city.shinagawa.tokyo.jp/hinan/bousai_map.html',
-    dataNote: 'PLATEAU公式配信の品川区避難施設GeoJSON実データを使用しています。最新の開設状況は品川区公式防災マップをご確認ください。',
+    dataNote:
+      'PLATEAU公式配信の品川区避難施設GeoJSON（131施設）に、品川区公式オープンデータCSV（対象地区・対象町会・電話番号・海抜・災害別対応）を統合しています。最新の開設状況は品川区公式防災マップをご確認ください。',
   };
-  readonly attribution = '品川区 / Project PLATEAU 避難施設オープンデータ';
+  readonly attribution = '品川区オープンデータ（CC BY 4.0） / Project PLATEAU';
   readonly enabledDefault = true;
 
   readonly controls = [
@@ -66,7 +90,10 @@ export class ShelterLayer implements DisasterLayer {
   >();
 
   async init(viewer: Cesium.Viewer): Promise<void> {
-    const res = await fetch(DATA_SOURCES.plateau.sheltersGeoJson);
+    const [res, detailRes] = await Promise.all([
+      fetch(DATA_SOURCES.plateau.sheltersGeoJson),
+      fetch(DATA_SOURCES.localBoundaries.shelterDetailsJson).catch(() => null),
+    ]);
     if (!res.ok) {
       throw new Error(`避難所データの取得に失敗しました (HTTP ${res.status})`);
     }
@@ -77,6 +104,14 @@ export class ShelterLayer implements DisasterLayer {
       }>;
     };
 
+    let detailRecords: Record<string, ShelterDetailRecord> = {};
+    if (detailRes && detailRes.ok) {
+      const detailJson = (await detailRes.json()) as {
+        records?: Record<string, ShelterDetailRecord>;
+      };
+      detailRecords = detailJson.records ?? {};
+    }
+
     if (viewer.isDestroyed()) return;
 
     const features = geojson.features ?? [];
@@ -86,13 +121,54 @@ export class ShelterLayer implements DisasterLayer {
       const [lon, lat] = f.geometry.coordinates;
       const props = f.properties ?? {};
       const name = String(props['名称'] || `避難施設 #${i + 1}`);
-      const kind = String(props['施設の種類'] || '避難所');
+      const detail = detailRecords[normalizeShelterKey(name)];
+
+      const kind = String(props['施設の種類'] || detail?.category || '避難所');
       const isWide = kind.includes('広域');
-      const capacity = props['収容人数'] ? `${Number(props['収容人数']).toLocaleString()}人` : '情報なし';
-      const address = String(props['住所'] || '東京都品川区');
+      const rawCapacity = props['収容人数'] ?? detail?.capacity;
+      const capacity = rawCapacity
+        ? `${Number(rawCapacity).toLocaleString()}人`
+        : '情報なし';
+      const address = String(props['住所'] || detail?.address || '東京都品川区');
       const pinColor = isWide
         ? Cesium.Color.fromCssColorString('#10b981')
         : Cesium.Color.fromCssColorString('#22d3ee');
+
+      const entityProps: Record<string, unknown> = {
+        施設の種類: kind,
+        収容人数: capacity,
+        住所: address,
+      };
+      if (detail?.phone) {
+        entityProps['電話番号'] = detail.phone;
+      }
+      if (detail?.targetArea) {
+        entityProps['対象町丁目'] = detail.targetArea;
+      }
+      if (detail?.targetChokai) {
+        entityProps['対象町会・自治会'] = detail.targetChokai;
+      }
+      if (detail?.supportedHazards && detail.supportedHazards.length > 0) {
+        entityProps['対応災害（公式）'] = detail.supportedHazards.join('・');
+      } else {
+        entityProps['対象災害'] = String(
+          props['対象とする災害の分類'] || '一般避難'
+        );
+      }
+      if (detail?.elevationM != null && Number.isFinite(detail.elevationM)) {
+        entityProps['海抜'] = `${detail.elevationM}m`;
+      } else if (props['高さ']) {
+        entityProps['標高目安'] = `${props['高さ']}m`;
+      }
+      if (
+        detail?.buildingHeightM != null &&
+        Number.isFinite(detail.buildingHeightM)
+      ) {
+        entityProps['避難所高さ'] = `${detail.buildingHeightM}m`;
+      }
+      entityProps._isShelter = true;
+      entityProps._lon = lon;
+      entityProps._lat = lat;
 
       const entity = viewer.entities.add({
         name,
@@ -133,16 +209,7 @@ export class ShelterLayer implements DisasterLayer {
           ),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
-        properties: {
-          施設の種類: kind,
-          収容人数: capacity,
-          住所: address,
-          対象災害: String(props['対象とする災害の分類'] || '一般避難'),
-          標高目安: props['高さ'] ? `${props['高さ']}m` : '情報なし',
-          _isShelter: true,
-          _lon: lon,
-          _lat: lat,
-        },
+        properties: entityProps,
       });
 
       this.entities.push(entity);

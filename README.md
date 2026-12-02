@@ -1,114 +1,74 @@
 # 品川区 3D防災マップ（Shinagawa 3D Hazard & Disaster Platform）
 
-東京都品川区の公式オープンデータ（国土交通省 Project PLATEAU 2025年度版・国土地理院 重ねるハザードマップ）を活用し、水害・地震・土砂災害・避難所を3Dで立体可視化するWebアプリケーションです。
+東京都品川区の公式オープンデータ（国土交通省 Project PLATEAU 2025年度版・国土地理院 重ねるハザードマップ・東京都オープンデータカタログ・品川区公式公開データ）を活用し、水害・地震・土砂災害・避難施設・防災拠点を3Dで立体可視化するWebアプリケーションです。
 
 Cesium Ionトークンなどの**APIキー不要**でローカル起動後すぐに3D表示されます。
 
+公開URL: https://taku3516.github.io/shinagawabousaimap/
+
 ---
 
-## 主な機能・搭載レイヤー
+## 主な機能・搭載レイヤー（全22レイヤー・すべて公式実データ）
 
-| カテゴリ | レイヤー名 | データソース |
+| カテゴリ | レイヤー名 | 主なデータソース・ライセンス |
 | --- | --- | --- |
-| **水害** | 洪水浸水想定区域（3D + タイル） | PLATEAU 2025年版（城南地区L2 / 目黒川・立会川L2・L1 / 多摩川L2）+ 国土地理院 |
+| **水害** | 洪水浸水想定区域（3D + タイル） | PLATEAU 2025年版（城南地区L2 / 目黒川・立会川L2・L1 / 多摩川L2 / 江東L2）+ 国土地理院 |
 | **水害** | 高潮浸水想定区域（令和6年改定・3D） | PLATEAU 2025年版 東京都高潮3D Tiles + 国土地理院 |
-| **水害** | 3D 水位上昇シミュレーター | インタラクティブ3D水面（0.5m〜10.0mリアルタイム調整） |
-| **地震** | 緊急輸送道路ネットワーク | PLATEAU 2025年版 品川区緊急輸送道路 GeoJSON（54路線） |
-| **地震** | 地震時 地域危険度参考ゾーン（3D） | 東京都地域危険度測定調査 参考ゾーニング3Dモデル |
+| **水害** | 洪水浸水継続時間 | 国土地理院 重ねるハザードマップ公式タイル |
+| **水害** | 品川区 水防用土のう置場（54カ所） | 品川区「水防用土のう置場一覧」CSV（CC BY 4.0・設置個数付） |
+| **地震** | 想定震度分布（令和4年東京都被害想定） | 東京都総務局 令和4年度首都直下地震等被害想定（3シナリオ） |
+| **地震** | 東京の液状化予測図（令和7年度改訂・250m） | 東京都建設局「東京の液状化予測図（令和7年度改訂版）」250mメッシュ |
+| **地震** | 東京都 地震に関する地域危険度（第9回・町丁目別） | 東京都都市整備局 第9回地域危険度測定調査（品川区全130町丁目実データ） |
+| **地震** | 緊急輸送道路ネットワーク（1次〜3次） | PLATEAU 2025年版 緊急輸送道路 GeoJSON（54路線・1次〜3次色分け・路線名ラベル） |
 | **土砂災害** | 土砂災害警戒区域（急傾斜地等） | 国土地理院 重ねるハザードマップ（急傾斜地崩壊・土石流・地すべり） |
-| **避難所** | 品川区 避難所・広域避難場所（131施設） | PLATEAU 品川区避難施設 GeoJSON（種別フィルタ・3Dピン・属性表示） |
-| **都市モデル** | 品川区 3D建築物モデル（PLATEAU） | PLATEAU 2025年版 3D Tiles（LOD1 / LOD2 切替・高さ別色分け） |
-| **都市モデル** | 品川区 行政界ライン | PLATEAU 2025年版 品川区行政界 GeoJSON |
+| **避難所** | 品川区 避難所・広域避難場所（131施設） | PLATEAU 避難施設 GeoJSON + 品川区公式「避難所・広域避難場所」CSV（対象町丁目・対象町会・災害別対応・電話番号・海抜を統合） |
+| **避難所** | 災害時給水ステーション（東京都水道局） | 東京都水道局「給水拠点一覧データ（令和7年12月更新）」CSV（CC BY 4.0・確保水量付） |
+| **避難所** | 品川区 医療救護所（緊急7・学校13） | 品川区公式「医療救護所一覧」＋国土地理院公式住所検索API |
+| **避難所** | 帰宅困難者 一時滞在施設 | 品川区「一時滞在施設一覧」CSV（CC BY 4.0） |
+| **避難所** | 品川区 公園・防災広場 / 鉄道・駅・ランドマーク | PLATEAU 2023/2025年版 GeoJSON / CZML |
+| **都市・境界** | 品川区 3D建築物 / インフラ3D / 都市計画MVT | PLATEAU 2025年版 3D Tiles・MVT（CC BY 4.0） |
+| **都市・境界** | 行政界 / 5大地区 / 130町丁目（人口・世帯・危険度） / 203町会（公式13地域順） | 国勢調査 TopoJSON / 品川区公式町会区域・公式13地域順 |
+
+### 主な便利機能
+- **総合防災カルテ診断（A4印刷・PDF保存対応）**: 任意地点・住所・町丁目・町会から地域危険度・液状化・想定震度・最寄り3避難所を一括診断
+- **地域ディレクトリ（「地域」タブ）**: 公式13地域順の町会一覧（203）および5大地区別・人口付きの町丁目一覧（130）の検索・ハイライト表示
+- **マイピン登録 & Google同期**: 住所検索・任意地点メモの保存と Firebase Firestore リアルタイム同期
+- **2点間距離・標高差計測 / 視点URL共有 / PWAオフライン対応**
 
 ---
 
-## 起動方法
+## 起動方法・公式データ更新
 
 ```bash
 npm install
 npm run dev
 ```
 
-ブラウザで `http://localhost:5173` を開きます。
+東京都・品川区の公式オープンデータ（避難所詳細・土のう置場・一時滞在施設・給水ステーション・医療救護所）を再取得・再生成する場合：
+
+```bash
+node scripts/fetch-official-datasets.mjs
+```
 
 本番ビルド確認：
 
 ```bash
+npm run typecheck
 npm run build
 npm run preview
 ```
 
 ---
 
-## 保守・拡張ガイド（Layer Interface Pattern）
+## データ公開状況に伴う未実装課題（架空データによる代替なし）
 
-本アプリは **疎結合なプラグイン方式** で設計されており、UI側（React）を変更せずに災害レイヤーを追加・削除・差し替えできます。
+以下の項目は、現時点で品川区・東京都・国土地理院から**二次利用可能な機械判読データ（CSV / GeoJSON / オープンタイル）が未公開またはリンク切れ**のため、推測・架空データでの実装は行わず課題として記録しています。公式データが公開され次第、`DisasterLayer` プラグインとして追加可能です。
 
-### 1. 新しい災害レイヤーを追加する（例：液状化マップ）
-
-1. `src/layers/<category>/LiquefactionLayer.ts` を作成し、`DisasterLayer` インターフェースを実装します。
-
-```typescript
-import * as Cesium from 'cesium';
-import type { DisasterLayer } from '../../core/types';
-
-export class LiquefactionLayer implements DisasterLayer {
-  readonly id = 'liquefaction-risk';
-  readonly name = '液状化予測マップ';
-  readonly category = 'earthquake' as const;
-  readonly description = '地震時の液状化発生予測エリアを表示します。';
-  readonly enabledDefault = false;
-
-  // ここに定義するだけでサイドバーにスライダー等が自動生成されます
-  readonly controls = [
-    {
-      type: 'slider' as const,
-      key: 'opacity',
-      label: '不透明度',
-      min: 0.1,
-      max: 1.0,
-      step: 0.05,
-      defaultValue: 0.7,
-    },
-  ];
-
-  private imageryLayer: Cesium.ImageryLayer | null = null;
-
-  async init(viewer: Cesium.Viewer): Promise<void> {
-    const provider = new Cesium.UrlTemplateImageryProvider({
-      url: 'https://example.com/liquefaction/{z}/{x}/{y}.png',
-    });
-    this.imageryLayer = viewer.imageryLayers.addImageryProvider(provider);
-  }
-
-  update(_viewer: Cesium.Viewer, params: Record<string, unknown>): void {
-    if (this.imageryLayer && typeof params.opacity === 'number') {
-      this.imageryLayer.alpha = params.opacity;
-    }
-  }
-
-  destroy(viewer: Cesium.Viewer): void {
-    if (this.imageryLayer && !viewer.isDestroyed()) {
-      viewer.imageryLayers.remove(this.imageryLayer, true);
-    }
-    this.imageryLayer = null;
-  }
-}
-```
-
-2. `src/layers/index.ts` の `createDefaultLayers()` 配列に `new LiquefactionLayer()` を1行追加します。
-
-これだけでサイドバーの一覧表示・検索・カテゴリフィルタ・ON/OFF切替・動的コントロール生成・クリーンアップがすべて自動連動します。
-
-### 2. 既存レイヤーを削除・非表示にする
-- **アプリから完全に外す**: `src/layers/index.ts` から該当の `new XxxLayer()` 行を削除またはコメントアウトします。
-- **初期表示だけオフにする**: 該当レイヤーファイルの `enabledDefault = false` に変更します。
-
-### 3. データソースURLを差し替える
-- `src/config/dataSources.ts` に全オープンデータURLが集約されています。年度更新や独自GeoJSONへの差し替えはこのファイルのみ編集してください。
-
-### 4. 視点プリセット・ベースマップをカスタマイズする
-- `src/config/appConfig.ts` の `CAMERA_PRESETS` / `BASE_MAP_OPTIONS` / `OFFICIAL_REFERENCES` を編集します。
+- **災害用トイレ**: 東京都オープンデータカタログ掲載の `toilet.csv` が HTTP 404（リンク切れ）。
+- **防災備蓄倉庫**: 独立した位置情報付きオープンデータ CSV / GeoJSON 未公開（品川区地域防災計画 PDF 参照）。
+- **町丁目別の過去浸水実績**: 品川区公式ページで PDF 公開のみ（CSV / GeoJSON 未公開）。
+- **内水氾濫（雨水出水）タイル**: 国土地理院オープンデータタイルに品川区・東京都の配信なし（品川区公式「雨水出水浸水ハザードマップ」PDF を参照リンクから案内）。
+- **津波浸水想定タイル**: 国土地理院 `04_tsunami_newlegend_data` は東京湾奥の品川区臨海部で未配信（HTTP 404）。湾岸の浸水確認は高潮浸水想定レイヤーを参照。
 
 ---
 
@@ -116,7 +76,9 @@ export class LiquefactionLayer implements DisasterLayer {
 
 - [品川区防災マップ](https://bosai.city.shinagawa.tokyo.jp/hinan/bousai_map.html)
 - [品川区水害ハザードマップ（浸水・高潮）](https://www.city.shinagawa.tokyo.jp/bosai/bosai/1009491/1003346/1003349.html)
-- [東京都住まいとハザードマップ（品川区）](https://www.juutakuseisaku.metro.tokyo.lg.jp/tokyosumaito/hazardmap/sinagawa)
-- [品川区防災ポータル](https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html)
+- [東京都オープンデータカタログ（品川区）](https://catalog.data.metro.tokyo.lg.jp/organization/t131091)
+- [東京都水道局 給水拠点一覧データ](https://catalog.data.metro.tokyo.lg.jp/)
+- [東京都建設局 東京の液状化予測図（令和7年度改訂版）](https://www.kensetsu.metro.tokyo.lg.jp/jigyo/chigaku/kensetsu_chigaku_00004.html)
+- [東京都都市整備局 地震に関する地域危険度測定調査（第9回）](https://www.toshiseibi.metro.tokyo.lg.jp/bosai/chousa_6/)
 - 国土交通省 Project PLATEAU（CC BY 4.0）
-- 国土地理院 地理院タイル・ハザードマップポータルサイト
+- 国土地理院 地理院タイル・ハザードマップポータルサイト・住所検索API

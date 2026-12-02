@@ -10,13 +10,17 @@ import { PlateauUrbanPlanMvtLayer } from './base/PlateauUrbanPlanMvtLayer';
 import { ShinagawaBorderLayer } from './base/ShinagawaBorderLayer';
 import { EmergencyRouteLayer } from './earthquake/EmergencyRouteLayer';
 import { SeismicIntensityLayer } from './earthquake/SeismicIntensityLayer';
+import { MedicalAidLayer } from './facility/MedicalAidLayer';
 import { ParkLayer } from './facility/ParkLayer';
 import { ShelterLayer } from './facility/ShelterLayer';
+import { TempStayFacilityLayer } from './facility/TempStayFacilityLayer';
 import { TransitLandmarkLayer } from './facility/TransitLandmarkLayer';
+import { WaterStationLayer } from './facility/WaterStationLayer';
 import { LandslideHazardLayer } from './landslide/LandslideHazardLayer';
 import { Flood3DLayer } from './water/Flood3DLayer';
 import { FloodDurationLayer } from './water/FloodDurationLayer';
 import { HighTide3DLayer } from './water/HighTide3DLayer';
+import { SandbagStationLayer } from './water/SandbagStationLayer';
 
 /**
  * 災害・都市レイヤー登録レジストリ（プラグイン方式）
@@ -32,10 +36,11 @@ import { HighTide3DLayer } from './water/HighTide3DLayer';
  */
 export function createDefaultLayers(): DisasterLayer[] {
   return [
-    // 水害（洪水・高潮・浸水継続時間：すべて公式実データ）
+    // 水害（洪水・高潮・浸水継続時間・水防用土のう置場：すべて公式実データ）
     new Flood3DLayer(),
     new HighTide3DLayer(),
     new FloodDurationLayer(),
+    new SandbagStationLayer(),
 
     // 地震・想定震度・液状化・火災延焼・緊急輸送（すべて公式実データ）
     new SeismicIntensityLayer(),
@@ -46,8 +51,11 @@ export function createDefaultLayers(): DisasterLayer[] {
     // 土砂災害
     new LandslideHazardLayer(),
 
-    // 避難所・公園・鉄道・防災拠点
+    // 避難所・給水・医療救護・一時滞在・公園・鉄道・防災拠点
     new ShelterLayer(),
+    new WaterStationLayer(),
+    new MedicalAidLayer(),
+    new TempStayFacilityLayer(),
     new ParkLayer(),
     new TransitLandmarkLayer(),
 
