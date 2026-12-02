@@ -5,6 +5,7 @@ import { DATA_SOURCES } from '../../config/dataSources';
 export interface ChokaiRecord {
   name: string;
   region: string;
+  officialOrder: number;
   addressArea: string;
   regionalRisk: string;
   liquefaction: string;
@@ -205,6 +206,9 @@ export function ChokaiDirectoryPanel({
                   list.push({
                     name,
                     region: String(p['地域区分'] ?? '品川区'),
+                    officialOrder: Number.isFinite(Number(p['_officialOrder']))
+                      ? Number(p['_officialOrder'])
+                      : 9999,
                     addressArea: String(p['対象区域'] ?? ''),
                     regionalRisk: String(p['地域危険度'] ?? 'データ外'),
                     liquefaction: String(p['液状化リスク'] ?? 'データ外'),
@@ -218,23 +222,15 @@ export function ChokaiDirectoryPanel({
                     latitude: lat,
                   });
                 }
-                // 品川区公式13地域順 → 公式町名順（北品川→東品川→南品川…）→ 丁目自然順 → 名称順
+                // 品川区公式ページ（13地域センター管内の町会・自治会）の並び順に完全準拠
                 list.sort((a, b) => {
+                  if (a.officialOrder !== b.officialOrder) {
+                    return a.officialOrder - b.officialOrder;
+                  }
                   const regDiff =
                     getRegionOrderIndex(a.region) -
                     getRegionOrderIndex(b.region);
                   if (regDiff !== 0) return regDiff;
-                  const aUnreg = a.name.includes('未登録') ? 1 : 0;
-                  const bUnreg = b.name.includes('未登録') ? 1 : 0;
-                  if (aUnreg !== bUnreg) return aUnreg - bUnreg;
-                  const aKey = extractTownAndChome(a.name, a.addressArea);
-                  const bKey = extractTownAndChome(b.name, b.addressArea);
-                  if (aKey.townIdx !== bKey.townIdx) {
-                    return aKey.townIdx - bKey.townIdx;
-                  }
-                  if (aKey.chome !== bKey.chome) {
-                    return aKey.chome - bKey.chome;
-                  }
                   return toNaturalSortKey(a.name).localeCompare(
                     toNaturalSortKey(b.name),
                     'ja'
