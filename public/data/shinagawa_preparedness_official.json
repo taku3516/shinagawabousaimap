@@ -1,0 +1,139 @@
+{
+  "meta": {
+    "sourceTitle": "品川区オープンデータ（防災用品販売あっせん・警戒レベル・風水害避難情報発令基準）",
+    "license": "CC BY 4.0",
+    "updatedAt": "2025-12-12",
+    "sources": {
+      "goodsUrl": "https://www.opendata.metro.tokyo.lg.jp/shinagawa/bousaiyouhinassen.csv",
+      "levelUrl": "https://www.opendata.metro.tokyo.lg.jp/shinagawa/keikailevel.csv",
+      "criteriaUrl": "https://www.opendata.metro.tokyo.lg.jp/shinagawa/hinanjohohatsurei.csv"
+    }
+  },
+  "bousaiGoods": [
+    {
+      "item": "家具転倒防止器具等",
+      "price": "1,280円～7,360円"
+    },
+    {
+      "item": "感震ブレーカー （簡易タイプ）",
+      "price": "3,184円"
+    },
+    {
+      "item": "簡易トイレ",
+      "price": "2,400円～4,240円"
+    },
+    {
+      "item": "アルファ米 （8袋セット）",
+      "price": "2,144円"
+    },
+    {
+      "item": "ヘルメット",
+      "price": "2,850円"
+    },
+    {
+      "item": "非常用持ち出し袋",
+      "price": "7,760円"
+    },
+    {
+      "item": "スペースエアーマット",
+      "price": "1,584円"
+    }
+  ],
+  "alertLevels": [
+    {
+      "level": "警戒レベル5",
+      "info": "緊急安全確保",
+      "action": "・命の危険があることから直ちに安全を確保する。",
+      "issuer": "品川区"
+    },
+    {
+      "level": "警戒レベル4",
+      "info": "避難指示",
+      "action": "・危険な場所から全員避難する。",
+      "issuer": "品川区"
+    },
+    {
+      "level": "警戒レベル3",
+      "info": "高齢者等避難",
+      "action": "・避難に時間を要する高齢者等は避難を開始する。 ・その他の人は避難の準備や自主的に避難を開始する。",
+      "issuer": "品川区"
+    },
+    {
+      "level": "警戒レベル2",
+      "info": "大雨・洪水注意報",
+      "action": "・避難に備えて、ハザードマップ等で自らの避難行動を確認する。",
+      "issuer": "気象庁"
+    },
+    {
+      "level": "警戒レベル1",
+      "info": "早期注意情報",
+      "action": "・災害への心構えを高める。",
+      "issuer": "気象庁"
+    }
+  ],
+  "evacuationCriteria": [
+    {
+      "hazardType": "（1）土砂災害",
+      "level": "警戒レベル3",
+      "infoType": "高齢者等避難の発令",
+      "criteria": "大雨警報（土砂災害）が発表された場合（夜間に大雨警報（土砂災害）に切り替える可能性が高い場合を含む。）",
+      "residentAction": "避難対象地域にいる人は最寄りの避難場所へ立退き避難の準備 避難行動要支援者等は避難を開始"
+    },
+    {
+      "hazardType": "（1）土砂災害",
+      "level": "警戒レベル4",
+      "infoType": "避難指示の発令",
+      "criteria": "土砂災害警戒情報が発表された場合（大雨警報（土砂災害）中の記録的短時間大雨情報発表を含む。）",
+      "residentAction": "避難場所等への立退き避難を開始"
+    },
+    {
+      "hazardType": "（1）土砂災害",
+      "level": "警戒レベル5",
+      "infoType": "緊急安全確保の発令",
+      "criteria": "大雨特別警報が発表された場合（がけ崩れの発生と前兆現象の発見を含む。）",
+      "residentAction": "命の危険があることから直ちに安全確保し、相対的に安全である場所へ直ちに移動"
+    },
+    {
+      "hazardType": "（2）目黒川氾濫",
+      "level": "警戒レベル3",
+      "infoType": "高齢者等避難の発令",
+      "criteria": "なし",
+      "residentAction": "なし"
+    },
+    {
+      "hazardType": "（2）目黒川氾濫",
+      "level": "警戒レベル4",
+      "infoType": "避難指示の発令",
+      "criteria": "荏原調節池上流観測所における水位が氾濫危険水位（A.P.＋4.47m）に達し、目黒川氾濫危険情報が発表された場合",
+      "residentAction": "屋内安全確保（安全な上階へ垂直避難または浸水しない上層階に留まる）、あるいは避難場所等への立退き避難"
+    },
+    {
+      "hazardType": "（2）目黒川氾濫",
+      "level": "警戒レベル5",
+      "infoType": "緊急安全確保の発令",
+      "criteria": "荏原調節池上流観測所における水位が氾濫発生水位（A.P+5.42m)に達した場合",
+      "residentAction": "命の危険があることから直ちに安全を確保し、相対的に安全である場所へ直ちに移動"
+    },
+    {
+      "hazardType": "（3）高潮浸水",
+      "level": "警戒レベル3",
+      "infoType": "高齢者等避難の発令",
+      "criteria": "高潮注意報の発表において警報に切り替える可能性が高い旨に言及された場合",
+      "residentAction": "避難対象地域にいる人は屋内安全確保または最寄りの避難場所への立退き避難の準備 避難行動要支援者等は避難を開始"
+    },
+    {
+      "hazardType": "（3）高潮浸水",
+      "level": "警戒レベル4",
+      "infoType": "避難指示の発令",
+      "criteria": "高潮警報（警戒レベル４相当情報［高潮］）発表された場合 （高潮特別警報（警戒レベル４相当情報［高潮］）を含む。）",
+      "residentAction": "避難場所等への立退き避難、あるいは屋内安全確保（安全な上階へ垂直避難または浸水しない上層階に留まる）"
+    },
+    {
+      "hazardType": "（3）高潮浸水",
+      "level": "警戒レベル5",
+      "infoType": "緊急安全確保の発令",
+      "criteria": "高潮氾濫発生情報が発表された場合",
+      "residentAction": "命の危険があることから直ちに安全を確保し、相対的に安全である場所へ直ちに移動"
+    }
+  ]
+}

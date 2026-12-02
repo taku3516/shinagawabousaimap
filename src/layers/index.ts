@@ -10,8 +10,11 @@ import { PlateauUrbanPlanMvtLayer } from './base/PlateauUrbanPlanMvtLayer';
 import { ShinagawaBorderLayer } from './base/ShinagawaBorderLayer';
 import { EmergencyRouteLayer } from './earthquake/EmergencyRouteLayer';
 import { SeismicIntensityLayer } from './earthquake/SeismicIntensityLayer';
+import { DisasterRadioLayer } from './facility/DisasterRadioLayer';
+import { FireStationLayer } from './facility/FireStationLayer';
 import { MedicalAidLayer } from './facility/MedicalAidLayer';
 import { ParkLayer } from './facility/ParkLayer';
+import { SecondaryShelterLayer } from './facility/SecondaryShelterLayer';
 import { ShelterLayer } from './facility/ShelterLayer';
 import { TempStayFacilityLayer } from './facility/TempStayFacilityLayer';
 import { TransitLandmarkLayer } from './facility/TransitLandmarkLayer';
@@ -51,11 +54,14 @@ export function createDefaultLayers(): DisasterLayer[] {
     // 土砂災害
     new LandslideHazardLayer(),
 
-    // 避難所・給水・医療救護・一時滞在・公園・鉄道・防災拠点
+    // 避難所・二次避難所・給水・医療救護・一時滞在・消防・防災無線・公園・鉄道
     new ShelterLayer(),
+    new SecondaryShelterLayer(),
     new WaterStationLayer(),
     new MedicalAidLayer(),
     new TempStayFacilityLayer(),
+    new FireStationLayer(),
+    new DisasterRadioLayer(),
     new ParkLayer(),
     new TransitLandmarkLayer(),
 

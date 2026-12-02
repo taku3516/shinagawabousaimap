@@ -512,12 +512,224 @@ async function buildMedicalAid() {
   console.log(`[medical_aid] wrote ${features.length} features -> ${outPath}`);
 }
 
+async function buildSecondaryShelters() {
+  const url = 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/2hinansho.geojson';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`);
+  const geo = await res.json();
+  const features = (geo.features || [])
+    .filter((f) => {
+      const coords = f.geometry?.coordinates;
+      return Array.isArray(coords) && isNearShinagawa(coords[1], coords[0]);
+    })
+    .map((f) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: String(f.properties?.['名称'] || '二次避難所').trim(),
+        施設区分: '二次避難所（福祉避難所・要配慮者向け）',
+        利用案内: '高齢者・障害者・乳幼児等、一般の避難所での生活が困難な要配慮者のための避難所です（発災後の状況に応じ区が開設）。',
+      },
+    }));
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_secondary_shelters.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      metadata: {
+        sourceTitle: '品川区「二次避難所の位置情報」オープンデータ',
+        sourceUrl: url,
+        license: 'CC BY 4.0',
+        updatedAt: '2025-12-12',
+        count: features.length,
+      },
+      features,
+    })
+  );
+  console.log(`[secondary_shelters] wrote ${features.length} features -> ${outPath}`);
+}
+
+async function buildDisasterRadio() {
+  const url =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/musenkoteikei.geojson';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`);
+  const geo = await res.json();
+  const features = (geo.features || [])
+    .filter((f) => {
+      const coords = f.geometry?.coordinates;
+      return Array.isArray(coords) && isNearShinagawa(coords[1], coords[0]);
+    })
+    .map((f, idx) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: `防災行政無線スピーカー #${idx + 1}`,
+        種別: String(f.properties?.['種別'] || '行政防災無線固定系'),
+        案内: '災害時の緊急放送・避難情報を屋外拡声する固定系子局です。聞こえにくい場合は品川区防災アプリ・電話応答サービス（0180-99-7788等）も併用してください。',
+      },
+    }));
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_disaster_radio.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      metadata: {
+        sourceTitle: '品川区「行政防災無線固定系の位置情報」オープンデータ',
+        sourceUrl: url,
+        license: 'CC BY 4.0',
+        updatedAt: '2025-12-12',
+        count: features.length,
+      },
+      features,
+    })
+  );
+  console.log(`[disaster_radio] wrote ${features.length} features -> ${outPath}`);
+}
+
+async function buildFireStations() {
+  const urlMain =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/firestation.geojson';
+  const urlBranch =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/shoboshutchojo.geojson';
+  const [rMain, rBranch] = await Promise.all([fetch(urlMain), fetch(urlBranch)]);
+  if (!rMain.ok || !rBranch.ok) {
+    throw new Error('Failed to fetch fire station GeoJSON');
+  }
+  const [gMain, gBranch] = await Promise.all([rMain.json(), rBranch.json()]);
+
+  const features = [
+    ...(gMain.features || []).map((f) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: String(f.properties?.['名称'] || '消防署').trim(),
+        種別: '消防署（本署）',
+      },
+    })),
+    ...(gBranch.features || []).map((f) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: String(f.properties?.['名称'] || '消防出張所').trim(),
+        種別: '消防出張所',
+      },
+    })),
+  ].filter((f) => {
+    const coords = f.geometry?.coordinates;
+    return Array.isArray(coords) && isNearShinagawa(coords[1], coords[0]);
+  });
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_fire_stations.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      metadata: {
+        sourceTitle: '品川区「消防署・消防出張所の位置情報」オープンデータ',
+        sourceUrl: urlMain,
+        license: 'CC BY 4.0',
+        updatedAt: '2025-12-12',
+        count: features.length,
+      },
+      features,
+    })
+  );
+  console.log(`[fire_stations] wrote ${features.length} features -> ${outPath}`);
+}
+
+async function buildPreparednessOfficial() {
+  const goodsUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/bousaiyouhinassen.csv';
+  const levelUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/keikailevel.csv';
+  const criteriaUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/hinanjohohatsurei.csv';
+
+  const [goodsRecs, levelRecs, criteriaRecs] = await Promise.all([
+    fetchCsvRecords(goodsUrl),
+    fetchCsvRecords(levelUrl),
+    fetchCsvRecords(criteriaUrl),
+  ]);
+
+  const cleanText = (s) =>
+    String(s || '')
+      .replace(/\r?\n/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const bousaiGoods = goodsRecs
+    .map((r) => {
+      const vals = Object.values(r);
+      return {
+        item: cleanText(vals[0]).replace(/^[・･]/, '').trim(),
+        price: cleanText(vals[1]),
+      };
+    })
+    .filter((x) => x.item);
+
+  const alertLevels = levelRecs
+    .map((r) => {
+      const vals = Object.values(r);
+      return {
+        level: cleanText(vals[0]),
+        info: cleanText(vals[1]),
+        action: cleanText(vals[2]),
+        issuer: cleanText(vals[3]),
+      };
+    })
+    .filter((x) => x.level);
+
+  const evacuationCriteria = criteriaRecs
+    .map((r) => {
+      const vals = Object.values(r);
+      return {
+        hazardType: cleanText(vals[0]),
+        level: cleanText(vals[1]),
+        infoType: cleanText(vals[2]),
+        criteria: cleanText(vals[3]),
+        residentAction: cleanText(vals[4]),
+      };
+    })
+    .filter((x) => x.hazardType || x.criteria);
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_preparedness_official.json');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify(
+      {
+        meta: {
+          sourceTitle:
+            '品川区オープンデータ（防災用品販売あっせん・警戒レベル・風水害避難情報発令基準）',
+          license: 'CC BY 4.0',
+          updatedAt: '2025-12-12',
+          sources: { goodsUrl, levelUrl, criteriaUrl },
+        },
+        bousaiGoods,
+        alertLevels,
+        evacuationCriteria,
+      },
+      null,
+      2
+    )
+  );
+  console.log(
+    `[preparedness_official] goods=${bousaiGoods.length}, levels=${alertLevels.length}, criteria=${evacuationCriteria.length} -> ${outPath}`
+  );
+}
+
 async function main() {
   await buildShelterDetails();
   await buildSandbags();
   await buildTempStay();
   await buildWaterStations();
   await buildMedicalAid();
+  await buildSecondaryShelters();
+  await buildDisasterRadio();
+  await buildFireStations();
+  await buildPreparednessOfficial();
 }
 
 main().catch((err) => {

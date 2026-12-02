@@ -126,6 +126,14 @@ export const DATA_SOURCES = {
     waterStationsGeoJson: `${BASE_URL}data/shinagawa_water_stations.geojson`,
     /** 品川区公式 医療救護所一覧 GeoJSON（緊急7カ所＋学校13カ所） */
     medicalAidGeoJson: `${BASE_URL}data/shinagawa_medical_aid.geojson`,
+    /** 品川区公式 二次避難所（福祉避難所・要配慮者向け）GeoJSON（25カ所） */
+    secondarySheltersGeoJson: `${BASE_URL}data/shinagawa_secondary_shelters.geojson`,
+    /** 品川区公式 行政防災無線固定系スピーカー GeoJSON（133基） */
+    disasterRadioGeoJson: `${BASE_URL}data/shinagawa_disaster_radio.geojson`,
+    /** 品川区公式 消防署・消防出張所 GeoJSON（7カ所） */
+    fireStationsGeoJson: `${BASE_URL}data/shinagawa_fire_stations.geojson`,
+    /** 品川区公式 防災用品あっせん・警戒レベル・避難情報発令基準 JSON */
+    preparednessOfficialJson: `${BASE_URL}data/shinagawa_preparedness_official.json`,
   },
 
   /**

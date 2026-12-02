@@ -2,6 +2,7 @@ import {
   BookOpen,
   ChevronsDown,
   ChevronsUp,
+  ClipboardCheck,
   Compass,
   Eye,
   EyeOff,
@@ -72,6 +73,7 @@ interface LayerPanelProps {
   onSelectBaseMap: (option: BaseMapOption) => void;
   onApplyScenarioPreset: (preset: ScenarioPreset) => void;
   onShareView: () => void;
+  onOpenPreparedness: () => void;
   onOpenReferences: () => void;
   onToggle: (id: string, enabled: boolean) => void;
   onSetManyEnabled: (ids: string[], enabled: boolean) => void;
@@ -141,6 +143,7 @@ export function LayerPanel({
   onSelectBaseMap,
   onApplyScenarioPreset,
   onShareView,
+  onOpenPreparedness,
   onOpenReferences,
   onToggle,
   onSetManyEnabled,
@@ -330,6 +333,15 @@ export function LayerPanel({
         </div>
 
         <div className="sidebar-header-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onOpenPreparedness}
+            title="在宅避難・備蓄診断・警戒レベル発令基準・支援制度"
+            aria-label="在宅避難・備蓄診断と警戒レベル発令基準を開く"
+          >
+            <ClipboardCheck size={15} />
+          </button>
           <button
             type="button"
             className="icon-btn"

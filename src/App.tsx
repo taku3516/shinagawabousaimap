@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { Loader2, LocateFixed, MapPin, MapPinOff, Ruler } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapCanvas, type MapClickLocation } from './components/MapCanvas';
+import { PreparednessModal } from './components/PreparednessModal';
 import { ReferenceModal } from './components/ReferenceModal';
 import type {
   ChochomokuRecord,
@@ -114,6 +115,7 @@ export function App() {
     useState<ClickedElevationInfo | null>(null);
   const [isGroundViewActive, setIsGroundViewActive] = useState(false);
   const [showReferences, setShowReferences] = useState(false);
+  const [showPreparedness, setShowPreparedness] = useState(false);
 
   // 総合防災カルテ＋最寄り避難所3Dガイドライン状態
   const [diagnosisLoading, setDiagnosisLoading] = useState(false);
@@ -1211,6 +1213,7 @@ export function App() {
         onSelectBaseMap={handleSelectBaseMap}
         onApplyScenarioPreset={handleApplyScenarioPreset}
         onShareView={handleShareView}
+        onOpenPreparedness={() => setShowPreparedness(true)}
         onOpenReferences={() => setShowReferences(true)}
         onToggle={handleToggleLayer}
         onSetManyEnabled={handleSetManyLayersEnabled}
@@ -1386,6 +1389,10 @@ export function App() {
       <ReferenceModal
         open={showReferences}
         onClose={() => setShowReferences(false)}
+      />
+      <PreparednessModal
+        open={showPreparedness}
+        onClose={() => setShowPreparedness(false)}
       />
     </div>
   );

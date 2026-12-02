@@ -3407,3 +3407,392 @@ a:focus-visible {
     font-size: 11.5px;
   }
 }
+
+/* ===== 防災カルテ：周辺防災拠点 & 都×区支援制度ナビ ===== */
+.diagnosis-resource-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.diagnosis-resource-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid #d8e1f0;
+  background: #f8fafd;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.diagnosis-resource-chip:hover {
+  border-color: #0017c1;
+  background: #eef3ff;
+}
+
+.resource-cat-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0017c1;
+}
+
+.resource-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.3;
+}
+
+.resource-dist {
+  font-size: 10.5px;
+  color: #4b5563;
+}
+
+.diagnosis-support-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diagnosis-support-card {
+  padding: 10px 11px;
+  border-radius: 9px;
+  border: 1px solid #d8e1f0;
+  background: #f8fafd;
+}
+
+.support-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.support-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.support-badge.is-ward {
+  background: #e0e7ff;
+  color: #0017c1;
+}
+
+.support-badge.is-metro {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.support-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0017c1;
+  text-decoration: none;
+}
+
+.support-link:hover {
+  text-decoration: underline;
+}
+
+.support-title {
+  display: block;
+  font-size: 12.5px;
+  color: #111827;
+  margin-bottom: 3px;
+}
+
+.support-reason {
+  margin: 0 0 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1d4ed8;
+  line-height: 1.45;
+}
+
+.support-summary {
+  margin: 0;
+  font-size: 11px;
+  color: #374151;
+  line-height: 1.5;
+}
+
+/* ===== 在宅避難・備蓄診断 & 警戒レベルモーダル ===== */
+.modal-card-wide {
+  max-width: 760px;
+}
+
+.prep-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 18px 0;
+  border-bottom: 1px solid #e5e7eb;
+  overflow-x: auto;
+}
+
+.prep-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #4b5563;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.prep-tab.is-active {
+  color: #0017c1;
+  border-bottom-color: #0017c1;
+}
+
+.prep-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prep-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.prep-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #374151;
+}
+
+.prep-field select {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 13px;
+  color: #111827;
+}
+
+.prep-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12.5px;
+  color: #1f2937;
+}
+
+.prep-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.prep-result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.prep-result-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid #d8e1f0;
+  background: #f8fafd;
+}
+
+.prep-result-box.is-emphasis {
+  border-color: #0017c1;
+  background: #eef3ff;
+}
+
+.prep-result-box span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #4b5563;
+}
+
+.prep-result-box strong {
+  font-size: 19px;
+  color: #0017c1;
+}
+
+.prep-result-box small {
+  font-size: 10.5px;
+  color: #4b5563;
+}
+
+.prep-warning-box {
+  padding: 11px 13px;
+  border-radius: 9px;
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #7f1d1d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.prep-warning-box ul,
+.prep-extra-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.prep-extra-box {
+  padding: 10px 13px;
+  border-radius: 9px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.prep-official-list h4,
+.prep-subheading {
+  margin: 4px 0 6px;
+  font-size: 13px;
+  color: #111827;
+}
+
+.prep-goods-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.prep-goods-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  font-size: 11.5px;
+}
+
+.prep-goods-item strong {
+  color: #0017c1;
+  white-space: nowrap;
+}
+
+.prep-realtime-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  font-size: 12px;
+  color: #1e3a8a;
+}
+
+.prep-realtime-banner p {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+}
+
+.prep-ext-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: #0017c1;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.prep-table-wrap {
+  overflow-x: auto;
+}
+
+.prep-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.prep-table th,
+.prep-table td {
+  padding: 7px 8px;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prep-table th {
+  background: #f3f6fb;
+  color: #111827;
+  font-weight: 700;
+}
+
+.prep-criteria-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prep-criteria-card {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  font-size: 11.5px;
+}
+
+.prep-criteria-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.prep-criteria-body,
+.prep-criteria-action {
+  margin: 2px 0 0;
+  line-height: 1.5;
+  color: #374151;
+}
+
+@media (max-width: 768px) {
+  .prep-form-grid,
+  .prep-result-grid,
+  .prep-goods-grid,
+  .diagnosis-resource-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prep-realtime-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

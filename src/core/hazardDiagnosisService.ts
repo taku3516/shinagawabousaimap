@@ -34,6 +34,25 @@ export interface SeismicSummary {
   nankaiTroughMax: number | null;
 }
 
+export interface NearestResource {
+  category: 'water' | 'sandbag' | 'medical' | 'secondary_shelter';
+  categoryLabel: string;
+  name: string;
+  detail: string;
+  longitude: number;
+  latitude: number;
+  distanceMeters: number;
+  directionLabel: string;
+}
+
+export interface SupportProgramRecommendation {
+  jurisdiction: '品川区' | '東京都' | '品川区×東京都';
+  title: string;
+  summary: string;
+  reason: string;
+  url: string;
+}
+
 export interface HazardDiagnosisReport {
   targetLabel: string;
   longitude: number;
@@ -46,6 +65,8 @@ export interface HazardDiagnosisReport {
   liquefaction: LiquefactionSummary | null;
   seismic: SeismicSummary | null;
   nearestShelters: NearestShelter[];
+  nearestResources: NearestResource[];
+  recommendedSupports: SupportProgramRecommendation[];
 }
 
 interface BBoxPolygon {
@@ -91,12 +112,22 @@ interface RegionalRiskRaw {
   totalRank: number;
 }
 
+interface ResourcePoint {
+  category: NearestResource['category'];
+  categoryLabel: string;
+  name: string;
+  detail: string;
+  longitude: number;
+  latitude: number;
+}
+
 interface CachedDatasets {
   towns: TownPolygon[];
   regionalRisk: Record<string, RegionalRiskRaw>;
   liquefaction: LiqMesh[];
   seismic: SeismicMesh[];
   shelters: ShelterPoint[];
+  resources: ResourcePoint[];
 }
 
 let cachedPromise: Promise<CachedDatasets> | null = null;
@@ -260,7 +291,17 @@ async function loadAllDatasets(): Promise<CachedDatasets> {
   if (cachedPromise) return cachedPromise;
 
   cachedPromise = (async () => {
-    const [topoRes, riskRes, liqRes, seisRes, shelterRes] = await Promise.all([
+    const [
+      topoRes,
+      riskRes,
+      liqRes,
+      seisRes,
+      shelterRes,
+      waterRes,
+      sandbagRes,
+      medicalRes,
+      secondaryRes,
+    ] = await Promise.all([
       fetch(DATA_SOURCES.localBoundaries.chochomokuTopoJson).catch(() => null),
       fetch(DATA_SOURCES.localBoundaries.regionalRiskJson).catch(() => null),
       fetch(DATA_SOURCES.localBoundaries.liquefaction250mGeoJson).catch(
@@ -270,6 +311,12 @@ async function loadAllDatasets(): Promise<CachedDatasets> {
         () => null
       ),
       fetch(DATA_SOURCES.plateau.sheltersGeoJson).catch(() => null),
+      fetch(DATA_SOURCES.localBoundaries.waterStationsGeoJson).catch(() => null),
+      fetch(DATA_SOURCES.localBoundaries.sandbagsGeoJson).catch(() => null),
+      fetch(DATA_SOURCES.localBoundaries.medicalAidGeoJson).catch(() => null),
+      fetch(DATA_SOURCES.localBoundaries.secondarySheltersGeoJson).catch(
+        () => null
+      ),
     ]);
 
     const towns =
@@ -374,7 +421,56 @@ async function loadAllDatasets(): Promise<CachedDatasets> {
       }
     }
 
-    return { towns, regionalRisk, liquefaction, seismic, shelters };
+    const resources: ResourcePoint[] = [];
+    const appendPointGeoJson = async (
+      res: Response | null,
+      category: ResourcePoint['category'],
+      categoryLabel: string,
+      detailGetter: (p: Record<string, unknown>) => string
+    ) => {
+      if (!res || !res.ok) return;
+      const geo = (await res.json()) as {
+        features?: Array<{
+          geometry?: { type: string; coordinates: [number, number] };
+          properties?: Record<string, unknown>;
+        }>;
+      };
+      for (const f of geo.features ?? []) {
+        if (f.geometry?.type !== 'Point') continue;
+        const [longitude, latitude] = f.geometry.coordinates;
+        const props = f.properties ?? {};
+        const name = String(props['名称'] || '').trim();
+        if (!name) continue;
+        resources.push({
+          category,
+          categoryLabel,
+          name,
+          detail: detailGetter(props),
+          longitude,
+          latitude,
+        });
+      }
+    };
+
+    await Promise.all([
+      appendPointGeoJson(waterRes, 'water', '災害時給水ステーション', (p) =>
+        String(p['確保水量'] ? `確保水量 ${p['確保水量']}` : p['種別'] || '')
+      ),
+      appendPointGeoJson(sandbagRes, 'sandbag', '水防用土のう置場', (p) =>
+        String(p['設置個数表示'] ? `設置 ${p['設置個数表示']}` : '')
+      ),
+      appendPointGeoJson(medicalRes, 'medical', '医療救護所', (p) =>
+        String(p['救護所区分'] || '')
+      ),
+      appendPointGeoJson(
+        secondaryRes,
+        'secondary_shelter',
+        '二次避難所（福祉）',
+        () => '要配慮者向け'
+      ),
+    ]);
+
+    return { towns, regionalRisk, liquefaction, seismic, shelters, resources };
   })();
 
   return cachedPromise;
@@ -506,6 +602,90 @@ export async function diagnoseHazardAt(
     .sort((a, b) => a.distanceMeters - b.distanceMeters)
     .slice(0, 3);
 
+  // 5) 最寄り防災リソース（給水・土のう・医療救護所・二次避難所）各1件
+  const categories: NearestResource['category'][] = [
+    'water',
+    'sandbag',
+    'medical',
+    'secondary_shelter',
+  ];
+  const nearestResources: NearestResource[] = [];
+  for (const cat of categories) {
+    const candidates = datasets.resources
+      .filter((r) => r.category === cat)
+      .map((r) => ({
+        ...r,
+        distanceMeters: Math.round(
+          calcDistanceMeters(longitude, latitude, r.longitude, r.latitude)
+        ),
+        directionLabel: calcDirectionLabel(
+          longitude,
+          latitude,
+          r.longitude,
+          r.latitude
+        ),
+      }))
+      .sort((a, b) => a.distanceMeters - b.distanceMeters);
+    if (candidates[0]) {
+      nearestResources.push(candidates[0]);
+    }
+  }
+
+  // 6) 品川区×東京都 公式防災支援制度・助成金ナビ（地点リスクに連動）
+  const recommendedSupports: SupportProgramRecommendation[] = [];
+
+  recommendedSupports.push({
+    jurisdiction: '品川区',
+    title: '感震ブレーカー設置費補助（区内全域対象）',
+    summary:
+      '分電盤タイプは設置費用の5/6（上限8万円・高齢者等世帯は上限10万円）、コンセントタイプは全額（上限3万円）を補助。',
+    reason:
+      regionalRisk && regionalRisk.fireRank >= 3
+        ? `この地域は火災危険度ランク${regionalRisk.fireRank}/5のため、通電火災対策の優先度が特に高い地域です。`
+        : '大地震後の停電復旧時に起きる通電火災を防ぐため、区内全域の既設住宅で利用できます。',
+    url: 'https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html',
+  });
+
+  if (regionalRisk && (regionalRisk.fireRank >= 3 || regionalRisk.totalRank >= 3)) {
+    recommendedSupports.push({
+      jurisdiction: '品川区×東京都',
+      title: '不燃化特区支援制度（建替え・除却助成／税減免）',
+      summary:
+        '木造住宅密集地域における老朽建築物の除却・不燃化建替え費用の助成、専門家派遣、固定資産税・都市計画税の減免等を実施。',
+      reason: `総合危険度ランク${regionalRisk.totalRank}/5（倒壊${regionalRisk.collapseRank}・火災${regionalRisk.fireRank}）の地域のため、不燃化・耐震化支援の該当有無確認をおすすめします。`,
+      url: 'https://www.city.shinagawa.tokyo.jp/PC/kankyo/kankyo-toshikeikaku/kankyo-toshikeikaku-funenka/index.html',
+    });
+  }
+
+  recommendedSupports.push({
+    jurisdiction: '品川区×東京都',
+    title: '東京とどまるマンション × 品川区マンション防災支援',
+    summary:
+      '東京都の防災資器材備蓄支援（とどまるマンション）と、品川区の「しながわ防災学校」「専門家による伴走支援」で集合住宅の在宅避難力を強化。',
+    reason:
+      liquefaction?.rank === 'high' || liquefaction?.rank === 'medium'
+        ? '液状化による上下水道管破損・断水リスクに備え、マンションでの携帯トイレ備蓄と排水管確認ルールの整備が重要です。'
+        : '品川区民の約8割が集合住宅居住のため、在宅避難に向けた備蓄・管理組合の防災組織化に活用できます。',
+    url: 'https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html',
+  });
+
+  if (
+    (elev.elevationMeters !== null && elev.elevationMeters < 5) ||
+    liquefaction?.rank === 'high'
+  ) {
+    recommendedSupports.push({
+      jurisdiction: '品川区',
+      title: '防災用品販売あっせん ＆ 水防用土のう置場の活用',
+      summary:
+        '家具転倒防止器具・簡易感震ブレーカー等を区があっせん価格で提供。豪雨時は区内54カ所の土のう置場も利用可能。',
+      reason:
+        elev.elevationMeters !== null && elev.elevationMeters < 5
+          ? `海抜 ${elev.elevationMeters.toFixed(1)}m の低地エリアのため、事前の浸水対策（土のう置場確認・止水対策）が有効です。`
+          : '液状化リスクが高いエリアのため、室内の転倒防止・非常用品の確保が重要です。',
+      url: 'https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html',
+    });
+  }
+
   return {
     targetLabel,
     longitude,
@@ -518,5 +698,7 @@ export async function diagnoseHazardAt(
     liquefaction,
     seismic,
     nearestShelters,
+    nearestResources,
+    recommendedSupports,
   };
 }

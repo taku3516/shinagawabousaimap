@@ -1,6 +1,8 @@
 import {
   Compass,
+  ExternalLink,
   Footprints,
+  Landmark,
   Loader2,
   MapPin,
   Printer,
@@ -234,6 +236,89 @@ export function HazardDiagnosisCard({
                 ))}
               </div>
             </div>
+
+            {/* 周辺の防災拠点（給水・土のう・医療救護所・二次避難所） */}
+            {report.nearestResources.length > 0 && (
+              <div className="diagnosis-shelters-section">
+                <div className="diagnosis-shelters-header">
+                  <span>周辺の防災拠点（最寄り距離）</span>
+                </div>
+                <div className="diagnosis-resource-grid">
+                  {report.nearestResources.map((r) => (
+                    <button
+                      key={`${r.category}-${r.name}`}
+                      type="button"
+                      className="diagnosis-resource-chip"
+                      onClick={() =>
+                        onFocusShelter({
+                          name: r.name,
+                          kind: r.categoryLabel,
+                          isWide: false,
+                          address: r.detail,
+                          capacity: '',
+                          longitude: r.longitude,
+                          latitude: r.latitude,
+                          distanceMeters: r.distanceMeters,
+                          directionLabel: r.directionLabel,
+                        })
+                      }
+                      title={`${r.name} へカメラ移動`}
+                    >
+                      <span className="resource-cat-label">{r.categoryLabel}</span>
+                      <strong className="resource-name">{r.name}</strong>
+                      <span className="resource-dist">
+                        {r.directionLabel} 約
+                        {r.distanceMeters >= 1000
+                          ? `${(r.distanceMeters / 1000).toFixed(2)}km`
+                          : `${r.distanceMeters}m`}
+                        {r.detail ? ` ・ ${r.detail}` : ''}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 品川区×東京都 公式支援制度・助成金ナビ */}
+            {report.recommendedSupports.length > 0 && (
+              <div className="diagnosis-shelters-section">
+                <div className="diagnosis-shelters-header">
+                  <span>
+                    <Landmark
+                      size={13}
+                      style={{ verticalAlign: '-2px', marginRight: 4 }}
+                    />
+                    品川区×東京都 防災支援制度ナビ
+                  </span>
+                </div>
+                <div className="diagnosis-support-list">
+                  {report.recommendedSupports.map((sp) => (
+                    <div key={sp.title} className="diagnosis-support-card">
+                      <div className="support-card-top">
+                        <span
+                          className={`support-badge ${
+                            sp.jurisdiction.includes('東京都') ? 'is-metro' : 'is-ward'
+                          }`}
+                        >
+                          {sp.jurisdiction}
+                        </span>
+                        <a
+                          href={sp.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="support-link"
+                        >
+                          公式案内 <ExternalLink size={11} />
+                        </a>
+                      </div>
+                      <strong className="support-title">{sp.title}</strong>
+                      <p className="support-reason">{sp.reason}</p>
+                      <p className="support-summary">{sp.summary}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )
       )}
