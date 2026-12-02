@@ -108,8 +108,8 @@ export const DATA_SOURCES = {
   localBoundaries: {
     /** 令和2年国勢調査 品川区 町丁・字等別境界 TopoJSON（全131町丁目） */
     chochomokuTopoJson: `${BASE_URL}data/shinagawa_chochomoku.topojson`,
-    /** 品川区 町会・自治会区域 GeoJSON（全203区域・品川区公式13地域順） */
-    chokaiGeoJson: `${BASE_URL}data/shinagawa_chokai.geojson?v=20261202`,
+    /** 品川区 町会・自治会区域 GeoJSON（全203区域・品川区公式13地域順・一時集合場所統合） */
+    chokaiGeoJson: `${BASE_URL}data/shinagawa_chokai.geojson?v=20261203`,
     /** 東京都公式 250mメッシュ液状化PL値・沈下量 GeoJSON（品川区周辺621メッシュ） */
     liquefaction250mGeoJson: `${BASE_URL}data/shinagawa_liquefaction_250m.geojson`,
     /** 東京都都市整備局 第9回地域危険度測定調査（品川区全130町丁目 ランク1〜5） */
@@ -134,6 +134,16 @@ export const DATA_SOURCES = {
     fireStationsGeoJson: `${BASE_URL}data/shinagawa_fire_stations.geojson`,
     /** 品川区公式 防災用品あっせん・警戒レベル・避難情報発令基準 JSON */
     preparednessOfficialJson: `${BASE_URL}data/shinagawa_preparedness_official.json`,
+    /** 品川区公式 地区内残留地区・避難道路 GeoJSON */
+    stayAndEvacRoutesGeoJson: `${BASE_URL}data/shinagawa_stay_and_evac_routes.geojson`,
+    /** 品川区公式 公衆 FREE Wi-Fi GeoJSON（69カ所） */
+    wifiGeoJson: `${BASE_URL}data/shinagawa_wifi.geojson`,
+    /** 品川区公式 警察署・交番 GeoJSON（37カ所） */
+    policeGeoJson: `${BASE_URL}data/shinagawa_police.geojson`,
+    /** 品川区公式 小中学校通学区域 JSON（129町丁目・2026年5月更新） */
+    schoolDistrictsJson: `${BASE_URL}data/shinagawa_school_districts.json`,
+    /** 品川区公式 防火水槽・消火栓・街頭消火器3種 コンパクトJSON（8,820点） */
+    firefightingJson: `${BASE_URL}data/shinagawa_firefighting.json`,
   },
 
   /**

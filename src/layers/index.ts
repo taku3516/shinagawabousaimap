@@ -9,11 +9,15 @@ import { PlateauInfra3DLayer } from './base/PlateauInfra3DLayer';
 import { PlateauUrbanPlanMvtLayer } from './base/PlateauUrbanPlanMvtLayer';
 import { ShinagawaBorderLayer } from './base/ShinagawaBorderLayer';
 import { EmergencyRouteLayer } from './earthquake/EmergencyRouteLayer';
+import { FirefightingAssetsLayer } from './earthquake/FirefightingAssetsLayer';
 import { SeismicIntensityLayer } from './earthquake/SeismicIntensityLayer';
+import { StayAndEvacRouteLayer } from './earthquake/StayAndEvacRouteLayer';
 import { DisasterRadioLayer } from './facility/DisasterRadioLayer';
 import { FireStationLayer } from './facility/FireStationLayer';
 import { MedicalAidLayer } from './facility/MedicalAidLayer';
 import { ParkLayer } from './facility/ParkLayer';
+import { PoliceStationLayer } from './facility/PoliceStationLayer';
+import { PublicWifiLayer } from './facility/PublicWifiLayer';
 import { SecondaryShelterLayer } from './facility/SecondaryShelterLayer';
 import { ShelterLayer } from './facility/ShelterLayer';
 import { TempStayFacilityLayer } from './facility/TempStayFacilityLayer';
@@ -45,22 +49,26 @@ export function createDefaultLayers(): DisasterLayer[] {
     new FloodDurationLayer(),
     new SandbagStationLayer(),
 
-    // 地震・想定震度・液状化・火災延焼・緊急輸送（すべて公式実データ）
+    // 地震・想定震度・液状化・火災延焼・地区内残留・緊急輸送・初期消火（すべて公式実データ）
     new SeismicIntensityLayer(),
     new LiquefactionLayer(),
     new FireSpreadLayer(),
+    new StayAndEvacRouteLayer(),
     new EmergencyRouteLayer(),
+    new FirefightingAssetsLayer(),
 
     // 土砂災害
     new LandslideHazardLayer(),
 
-    // 避難所・二次避難所・給水・医療救護・一時滞在・消防・防災無線・公園・鉄道
+    // 避難所・二次避難所・給水・医療救護・一時滞在・消防・警察・Wi-Fi・防災無線・公園・鉄道
     new ShelterLayer(),
     new SecondaryShelterLayer(),
     new WaterStationLayer(),
     new MedicalAidLayer(),
     new TempStayFacilityLayer(),
     new FireStationLayer(),
+    new PoliceStationLayer(),
+    new PublicWifiLayer(),
     new DisasterRadioLayer(),
     new ParkLayer(),
     new TransitLandmarkLayer(),

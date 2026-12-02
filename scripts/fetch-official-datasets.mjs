@@ -720,6 +720,363 @@ async function buildPreparednessOfficial() {
   );
 }
 
+async function buildStayAndEvacRoutes() {
+  const stayUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/chikunaizanryuchiku.geojson';
+  const roadUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/hinandoro.geojson';
+  const [rStay, rRoad] = await Promise.all([fetch(stayUrl), fetch(roadUrl)]);
+  if (!rStay.ok || !rRoad.ok) {
+    throw new Error('Failed to fetch stay/evac route GeoJSON');
+  }
+  const [gStay, gRoad] = await Promise.all([rStay.json(), rRoad.json()]);
+
+  const features = [
+    ...(gStay.features || []).map((f) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: String(f.properties?.['名称'] || '地区内残留地区'),
+        区分: '地区内残留地区',
+        番号: String(f.properties?.['No'] || ''),
+        案内: '不燃化が進んでおり、大規模地震による火災時にも広域避難場所へ避難せず地区内にとどまることができる区域です。',
+      },
+    })),
+    ...(gRoad.features || []).map((f, idx) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: `品川区 公式避難道路 #${idx + 1}`,
+        区分: '避難道路',
+        案内: '広域避難場所へ向かう際の主要避難経路として指定されている道路です。',
+      },
+    })),
+  ];
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_stay_and_evac_routes.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      metadata: {
+        sourceTitle: '品川区「地区内残留地区・避難道路」オープンデータ',
+        sourceUrl: stayUrl,
+        license: 'CC BY 4.0',
+        updatedAt: '2025-12-12',
+        count: features.length,
+      },
+      features,
+    })
+  );
+  console.log(`[stay_and_evac_routes] wrote ${features.length} features -> ${outPath}`);
+}
+
+async function enrichChokaiWithAssemblyAreas() {
+  const urls = [
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/ittokisyuugoubasyoshinagawa.csv',
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/ittokisyuugoubasyooosaki.csv',
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/ittokisyuugoubasyoooi.csv',
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/ittokisyuugoubasyoebara.csv',
+  ];
+  const normName = (s) =>
+    String(s || '')
+      .normalize('NFKC')
+      .replace(/[ッツ]/g, 'ツ')
+      .replace(/[ヶケ]/g, 'ケ')
+      .replace(/[・･‧ー－-\s　]/g, '')
+      .replace(/一/g, '1')
+      .replace(/二/g, '2')
+      .replace(/三/g, '3')
+      .replace(/四/g, '4')
+      .replace(/五/g, '5')
+      .replace(/六/g, '6')
+      .replace(/七/g, '7')
+      .replace(/八/g, '8')
+      .replace(/九/g, '9')
+      .trim();
+
+  const map = new Map();
+  for (const url of urls) {
+    const recs = await fetchCsvRecords(url);
+    for (const r of recs) {
+      const vals = Object.values(r);
+      const chokai = vals[1] || '';
+      const place = vals[2] || '';
+      if (!chokai || !place) continue;
+      const key = normName(chokai);
+      const prev = map.get(key);
+      if (prev && !prev.includes(place)) {
+        map.set(key, `${prev} / ${place}`);
+      } else if (!prev) {
+        map.set(key, place);
+      }
+    }
+  }
+
+  const chokaiPath = path.join(OUT_DIR, 'shinagawa_chokai.geojson');
+  if (!fs.existsSync(chokaiPath)) return;
+  const geo = JSON.parse(fs.readFileSync(chokaiPath, 'utf8'));
+  let matched = 0;
+  for (const f of geo.features || []) {
+    const name = String(f.properties?.['名称'] || '');
+    const key = normName(name);
+    let place = map.get(key);
+    if (!place && name.includes('・')) {
+      place = map.get(normName(name.split('・')[0]));
+    }
+    if (place) {
+      f.properties['一時集合場所'] = place;
+      matched++;
+    }
+  }
+  fs.writeFileSync(chokaiPath, JSON.stringify(geo));
+  console.log(`[chokai_assembly] enriched ${matched} chokai features -> ${chokaiPath}`);
+}
+
+async function buildPublicWifi() {
+  const url = 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/PublicWIFI.csv';
+  const recs = await fetchCsvRecords(url);
+  const features = [];
+  for (const r of recs) {
+    const lat = Number(r['緯度']);
+    const lon = Number(r['経度']);
+    if (!isNearShinagawa(lat, lon)) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: {
+        名称: r['施設名'] || '品川区 FREE Wi-Fi',
+        住所: r['住所'] || '東京都品川区',
+        利用時間帯: r['利用時間帯'] || '施設開館時間等に準ずる',
+        フリー電源: r['フリー電源'] || '情報なし',
+        電話番号: r['電話番号'] || '',
+      },
+    });
+  }
+  const outPath = path.join(OUT_DIR, 'shinagawa_wifi.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      metadata: {
+        sourceTitle: '品川区「FREE Wi-Fi」オープンデータ',
+        sourceUrl: url,
+        license: 'CC BY 4.0',
+        updatedAt: '2025-12-12',
+        count: features.length,
+      },
+      features,
+    })
+  );
+  console.log(`[wifi] wrote ${features.length} features -> ${outPath}`);
+}
+
+async function buildPoliceStations() {
+  const stationUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/policestation.geojson';
+  const kobanUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/koban.geojson';
+  const [rSt, rKb] = await Promise.all([fetch(stationUrl), fetch(kobanUrl)]);
+  if (!rSt.ok || !rKb.ok) throw new Error('Failed to fetch police GeoJSON');
+  const [gSt, gKb] = await Promise.all([rSt.json(), rKb.json()]);
+
+  const features = [
+    ...(gSt.features || []).map((f) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: String(f.properties?.['名称'] || '警察署').trim(),
+        種別: '警察署',
+      },
+    })),
+    ...(gKb.features || []).map((f, idx) => ({
+      type: 'Feature',
+      geometry: f.geometry,
+      properties: {
+        名称: String(f.properties?.['名称'] || `交番 #${idx + 1}`).trim(),
+        種別: '交番',
+      },
+    })),
+  ].filter((f) => {
+    const c = f.geometry?.coordinates;
+    return Array.isArray(c) && isNearShinagawa(c[1], c[0]);
+  });
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_police.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      metadata: {
+        sourceTitle: '品川区「警察署・交番の位置情報」オープンデータ',
+        sourceUrl: stationUrl,
+        license: 'CC BY 4.0',
+        updatedAt: '2025-12-12',
+        count: features.length,
+      },
+      features,
+    })
+  );
+  console.log(`[police] wrote ${features.length} features -> ${outPath}`);
+}
+
+async function buildSchoolDistricts() {
+  const url =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/131091_school_district.csv';
+  const recs = await fetchCsvRecords(url);
+  const byTown = {};
+  const addSchool = (townKey, kind, schoolName) => {
+    if (!byTown[townKey]) {
+      byTown[townKey] = { elementary: [], juniorHigh: [] };
+    }
+    const list = kind === 'jr' ? byTown[townKey].juniorHigh : byTown[townKey].elementary;
+    if (!list.includes(schoolName)) list.push(schoolName);
+  };
+
+  for (const r of recs) {
+    const schoolName = String(r['学校名称'] || '').trim();
+    const areasRaw = String(r['通学区域の住所'] || '').normalize('NFKC');
+    if (!schoolName || !areasRaw) continue;
+    const isJr = schoolName.includes('中学校');
+    const isComp = schoolName.includes('学園'); // 義務教育学校（小中一貫）
+
+    const parts = areasRaw.split(/[;；、,]/).map((s) => s.trim()).filter(Boolean);
+    for (const part of parts) {
+      const m = part.match(/^([一-龥ぁ-んァ-ヶ]+?)(\d+丁目)/);
+      if (!m) continue;
+      const townKey = `${m[1]}${m[2]}`;
+      if (isComp) {
+        addSchool(townKey, 'el', schoolName);
+        addSchool(townKey, 'jr', schoolName);
+      } else if (isJr) {
+        addSchool(townKey, 'jr', schoolName);
+      } else {
+        addSchool(townKey, 'el', schoolName);
+      }
+    }
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_school_districts.json');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify(
+      {
+        meta: {
+          sourceTitle: '品川区「小中学校通学区域情報」オープンデータ（2026年5月更新）',
+          sourceUrl: url,
+          license: 'CC BY 4.0',
+          updatedAt: '2026-05-11',
+          townCount: Object.keys(byTown).length,
+        },
+        byTown,
+      },
+      null,
+      2
+    )
+  );
+  console.log(
+    `[school_districts] mapped ${Object.keys(byTown).length} towns -> ${outPath}`
+  );
+}
+
+async function buildFirefightingAssets() {
+  const bokaUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/bokasuiso.geojson';
+  const hydrantUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/shokasen.geojson';
+  const extUrls = [
+    [
+      'F',
+      'https://www.opendata.metro.tokyo.lg.jp/shinagawa/shokaki(funmatsu).csv',
+    ],
+    [
+      'K',
+      'https://www.opendata.metro.tokyo.lg.jp/shinagawa/shokaki(kyokaeki).csv',
+    ],
+    [
+      'A',
+      'https://www.opendata.metro.tokyo.lg.jp/shinagawa/shokaki(kikaiawa).csv',
+    ],
+  ];
+
+  // Compact tuple: [lon, lat, typeCode, label, detail]
+  // typeCode: B=防火水槽, H=消火栓, F=消火器(粉末), K=消火器(強化液), A=消火器(機械泡)
+  const items = [];
+  const round5 = (n) => Math.round(n * 1e5) / 1e5;
+
+  const [rBoka, rHyd] = await Promise.all([fetch(bokaUrl), fetch(hydrantUrl)]);
+  if (rBoka.ok) {
+    const g = await rBoka.json();
+    for (const f of g.features || []) {
+      const c = f.geometry?.coordinates;
+      if (!Array.isArray(c) || !isNearShinagawa(c[1], c[0])) continue;
+      const p = f.properties || {};
+      const cap = p['使用条件容量(m3)'] ? `${p['使用条件容量(m3)']}m³` : '';
+      items.push([
+        round5(c[0]),
+        round5(c[1]),
+        'B',
+        `防火水槽 ${cap}`.trim(),
+        `${p['所在地'] || ''}（${p['管轄'] || ''}）`.trim(),
+      ]);
+    }
+  }
+  if (rHyd.ok) {
+    const g = await rHyd.json();
+    for (const f of g.features || []) {
+      const c = f.geometry?.coordinates;
+      if (!Array.isArray(c) || !isNearShinagawa(c[1], c[0])) continue;
+      const p = f.properties || {};
+      items.push([
+        round5(c[0]),
+        round5(c[1]),
+        'H',
+        `消火栓 #${p['水利番号'] ?? ''}`.trim(),
+        `${p['所在地'] || ''}（${p['管轄'] || ''}）`.trim(),
+      ]);
+    }
+  }
+
+  for (const [code, url] of extUrls) {
+    const recs = await fetchCsvRecords(url);
+    for (const r of recs) {
+      const lat = Number(r['緯度']);
+      const lon = Number(r['経度']);
+      if (!isNearShinagawa(lat, lon)) continue;
+      const target = r['目標'] || r['設置場所'] || '';
+      const chokai = r['町会名'] ? ` / ${r['町会名']}` : '';
+      items.push([
+        round5(lon),
+        round5(lat),
+        code,
+        target,
+        `${r['設置場所'] || ''}${chokai}`.trim(),
+      ]);
+    }
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_firefighting.json');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      meta: {
+        sourceTitle: '品川区「防火水槽・消火栓・街頭消火器（粉末/強化液/機械泡）」オープンデータ',
+        license: 'CC BY 4.0',
+        updatedAt: '2025-12-12',
+        counts: {
+          B: items.filter((x) => x[2] === 'B').length,
+          H: items.filter((x) => x[2] === 'H').length,
+          F: items.filter((x) => x[2] === 'F').length,
+          K: items.filter((x) => x[2] === 'K').length,
+          A: items.filter((x) => x[2] === 'A').length,
+        },
+      },
+      items,
+    })
+  );
+  console.log(`[firefighting] wrote ${items.length} compact points -> ${outPath}`);
+}
+
 async function main() {
   await buildShelterDetails();
   await buildSandbags();
@@ -730,6 +1087,12 @@ async function main() {
   await buildDisasterRadio();
   await buildFireStations();
   await buildPreparednessOfficial();
+  await buildStayAndEvacRoutes();
+  await enrichChokaiWithAssemblyAreas();
+  await buildPublicWifi();
+  await buildPoliceStations();
+  await buildSchoolDistricts();
+  await buildFirefightingAssets();
 }
 
 main().catch((err) => {

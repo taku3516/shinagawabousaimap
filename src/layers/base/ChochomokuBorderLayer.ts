@@ -71,7 +71,7 @@ export class ChochomokuBorderLayer implements DisasterLayer {
   }
 
   async init(viewer: Cesium.Viewer): Promise<void> {
-    const [ds, riskMap] = await Promise.all([
+    const [ds, riskMap, schoolData] = await Promise.all([
       Cesium.GeoJsonDataSource.load(
         DATA_SOURCES.localBoundaries.chochomokuTopoJson,
         {
@@ -94,7 +94,13 @@ export class ChochomokuBorderLayer implements DisasterLayer {
           }
         >
       >,
+      fetch(DATA_SOURCES.localBoundaries.schoolDistrictsJson)
+        .then((r) => (r.ok ? r.json() : { byTown: {} }))
+        .catch(() => ({ byTown: {} })) as Promise<{
+        byTown?: Record<string, { elementary: string[]; juniorHigh: string[] }>;
+      }>,
     ]);
+    const schoolByTown = schoolData.byTown ?? {};
 
     if (viewer.isDestroyed()) return;
 
@@ -169,7 +175,9 @@ export class ChochomokuBorderLayer implements DisasterLayer {
 
       const baseName = displayName.replace(/[一二三四五六七八九０-９0-9]+丁目$/, '');
       const districtName = districtByBase[baseName] ?? '品川区';
-      const risk = riskMap[normalizeKey(displayName)];
+      const normalizedTownKey = normalizeKey(displayName);
+      const risk = riskMap[normalizedTownKey];
+      const schools = schoolByTown[normalizedTownKey];
       const density =
         typeof jinko === 'number' && typeof area === 'number' && area > 0
           ? `${Math.round(jinko / (area / 10000)).toLocaleString()}人/ha`
@@ -192,6 +200,12 @@ export class ChochomokuBorderLayer implements DisasterLayer {
           ? {
               地域危険度: `総合ランク ${risk.totalRank}/5（倒壊 ${risk.collapseRank}・火災 ${risk.fireRank} / ${risk.groundType}）`,
             }
+          : {}),
+        ...(schools?.elementary?.length
+          ? { 指定小学校: schools.elementary.join(' / ') }
+          : {}),
+        ...(schools?.juniorHigh?.length
+          ? { 指定中学校: schools.juniorHigh.join(' / ') }
           : {}),
         ...(!Number.isNaN(xCode) && !Number.isNaN(yCode)
           ? { _isShelter: true, _lon: xCode, _lat: yCode }
