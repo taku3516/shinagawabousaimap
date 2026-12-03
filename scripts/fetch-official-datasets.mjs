@@ -1721,6 +1721,65 @@ async function buildDesignatedRoads() {
   console.log(`[designated_roads] wrote ${features.length} road polygons -> ${outPath}`);
 }
 
+// 25. 国土地理院公式「自然災害伝承碑」（品川区・周辺 5基）
+async function buildDisasterLore() {
+  const url = 'https://maps.gsi.go.jp/xyz/disaster_lore_all/7/113/50.geojson';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`);
+  const geo = await res.json();
+
+  const features = [];
+  for (const f of geo.features ?? []) {
+    if (f.geometry?.type !== 'Point') continue;
+    const [lon, lat] = f.geometry.coordinates;
+    if (!(lat >= 35.55 && lat <= 35.66 && lon >= 139.67 && lon <= 139.79)) {
+      continue;
+    }
+    const p = f.properties ?? {};
+    const name = String(p.LoreName || '自然災害伝承碑').trim();
+    const disasterName = String(p.DisasterName || '').replace(/<br\s*\/?>/gi, ' ').trim();
+    const isShinagawa = String(p.ID || '').startsWith('13109') || String(p.Address || '').includes('品川区');
+
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: {
+        名称: name,
+        区分: isShinagawa
+          ? '品川区 自然災害伝承碑（国土地理院）'
+          : '近隣区 自然災害伝承碑（国土地理院）',
+        災害名: disasterName,
+        災害種別: String(p.DisasterKind || ''),
+        建立年: String(p.LoreYear || '不明'),
+        所在地: String(p.Address || ''),
+        伝承内容: String(p.DisasterInfo || ''),
+        石碑写真: p.Image ? String(p.Image) : '',
+        過去浸水実績図: 'https://www.suigai-risk.metro.tokyo.lg.jp/',
+        出典: '国土地理院「自然災害伝承碑」公式オープンデータ',
+        _isShinagawa: isShinagawa,
+        _lon: lon,
+        _lat: lat,
+      },
+    });
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_disaster_lore.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      meta: {
+        sourceTitle: '国土地理院「自然災害伝承碑」',
+        sourceUrl: url,
+        count: features.length,
+        updatedAt: new Date().toISOString(),
+      },
+      features,
+    })
+  );
+  console.log(`[disaster_lore] wrote ${features.length} monuments -> ${outPath}`);
+}
+
 async function main() {
   const onlyNew = process.argv.includes('--only-new');
   if (!onlyNew) {
@@ -1750,6 +1809,7 @@ async function main() {
   await buildEmergencyWaterTanks();
   await buildHiyariHatto();
   await buildDesignatedRoads();
+  await buildDisasterLore();
 }
 
 main().catch((err) => {

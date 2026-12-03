@@ -442,6 +442,25 @@ export function PreparednessModal({
                 </a>
               </div>
 
+              <div className="prep-realtime-banner" style={{ marginTop: 8 }}>
+                <div>
+                  <strong>
+                    品川区・東京都 過去の浸水実績（平成11年立会川豪雨 2,009棟浸水など）
+                  </strong>
+                  <p>
+                    過去に目黒川・立会川流域や低地で実際に浸水が発生した場所を東京都「水害リスク情報システム」や品川区公式実績で確認できます。
+                  </p>
+                </div>
+                <a
+                  href="https://www.suigai-risk.metro.tokyo.lg.jp/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="prep-ext-btn"
+                >
+                  東京都 過去浸水実績図 <ExternalLink size={12} />
+                </a>
+              </div>
+
               {cameras.length > 0 && (
                 <div className="prep-official-list">
                   <h4 className="prep-subheading">

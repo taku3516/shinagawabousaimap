@@ -160,6 +160,8 @@ export const DATA_SOURCES = {
     hiyariHattoGeoJson: `${BASE_URL}data/shinagawa_hiyari_hatto.geojson`,
     /** 品川区公式 指定道路現況図 GeoJSON（要調査・2号/3号/4号道路 328区域） */
     designatedRoadsGeoJson: `${BASE_URL}data/shinagawa_designated_roads.geojson`,
+    /** 国土地理院公式 自然災害伝承碑 GeoJSON（品川区・周辺 5基・石碑写真URL付） */
+    disasterLoreGeoJson: `${BASE_URL}data/shinagawa_disaster_lore.geojson`,
   },
 
   /**
@@ -180,6 +182,18 @@ export const DATA_SOURCES = {
       'https://disaportaldata.gsi.go.jp/raster/05_dosekiryukeikaikuiki/{z}/{x}/{y}.png',
     landslideSlide:
       'https://disaportaldata.gsi.go.jp/raster/05_jisuberikeikaikuiki/{z}/{x}/{y}.png',
+  },
+
+  /**
+   * 国土地理院 地形分類図・明治期の低湿地・年代別航空写真タイル（APIキー不要・公式タイル）
+   */
+  gsiHistoric: {
+    lcmfc2: 'https://cyberjapandata.gsi.go.jp/xyz/lcmfc2/{z}/{x}/{y}.png',
+    swale: 'https://cyberjapandata.gsi.go.jp/xyz/swale/{z}/{x}/{y}.png',
+    lcm25k: 'https://cyberjapandata.gsi.go.jp/xyz/lcm25k_2012/{z}/{x}/{y}.png',
+    ortUSA10: 'https://cyberjapandata.gsi.go.jp/xyz/ort_USA10/{z}/{x}/{y}.png',
+    ortOld10: 'https://cyberjapandata.gsi.go.jp/xyz/ort_old10/{z}/{x}/{y}.png',
+    gazo1: 'https://cyberjapandata.gsi.go.jp/xyz/gazo1/{z}/{x}/{y}.jpg',
   },
 
   /**

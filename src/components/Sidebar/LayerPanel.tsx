@@ -70,6 +70,7 @@ const SPOT_LAYER_IDS = new Set<string>([
   'water-live-cameras',
   'firefighting-assets',
   'shinagawa-hiyari-hatto',
+  'gsi-disaster-lore',
 ]);
 
 function getLayerGroup(state: LayerRuntimeState): LayerGroup {

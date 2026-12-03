@@ -3,7 +3,7 @@
  *   （オンライン時は常に最新版を取得し、災害時オフラインのみキャッシュから復元）
  * - 外部タイル・Firebase Auth / Firestore は干渉せず素通し
  */
-const CACHE_NAME = 'shinagawa-bousai-v3';
+const CACHE_NAME = 'shinagawa-bousai-v4';
 
 const PRECACHE_ASSETS = [
   './',

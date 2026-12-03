@@ -4,11 +4,13 @@ import { LiquefactionLayer } from './LiquefactionLayer';
 import { ChochomokuBorderLayer } from './base/ChochomokuBorderLayer';
 import { ChokaiBorderLayer } from './base/ChokaiBorderLayer';
 import { FiveDistrictsLayer } from './base/FiveDistrictsLayer';
+import { HistoricTerrainLayer } from './base/HistoricTerrainLayer';
 import { PlateauBuildingLayer } from './base/PlateauBuildingLayer';
 import { PlateauInfra3DLayer } from './base/PlateauInfra3DLayer';
 import { PlateauUrbanPlanMvtLayer } from './base/PlateauUrbanPlanMvtLayer';
 import { ShinagawaBorderLayer } from './base/ShinagawaBorderLayer';
 import { DesignatedRoadLayer } from './earthquake/DesignatedRoadLayer';
+import { DisasterLoreLayer } from './earthquake/DisasterLoreLayer';
 import { EmergencyRouteLayer } from './earthquake/EmergencyRouteLayer';
 import { FirefightingAssetsLayer } from './earthquake/FirefightingAssetsLayer';
 import { HiyariHattoLayer } from './earthquake/HiyariHattoLayer';
@@ -66,6 +68,7 @@ export function createDefaultLayers(): DisasterLayer[] {
     new EmergencyRouteLayer(),
     new DesignatedRoadLayer(),
     new HiyariHattoLayer(),
+    new DisasterLoreLayer(),
     new FirefightingAssetsLayer(),
 
     // 土砂災害
@@ -89,10 +92,11 @@ export function createDefaultLayers(): DisasterLayer[] {
     new ParkLayer(),
     new TransitLandmarkLayer(),
 
-    // 都市モデル・インフラ・都市計画・行政界・地域境界（ベース）
+    // 都市モデル・インフラ・都市計画・古地図/治水地形・行政界・地域境界（ベース）
     new PlateauBuildingLayer(),
     new PlateauInfra3DLayer(),
     new PlateauUrbanPlanMvtLayer(),
+    new HistoricTerrainLayer(),
     new ShinagawaBorderLayer(),
     new FiveDistrictsLayer(),
     new ChochomokuBorderLayer(),
