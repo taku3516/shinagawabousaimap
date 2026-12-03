@@ -141,11 +141,31 @@ export interface BaseMapOption {
   maximumLevel: number;
 }
 
+export interface BuildingFloodProfile {
+  buildingHeightMeters: number | null;
+  storiesAboveGround: number | null;
+  storiesEstimated: boolean;
+  floodRankCode: number;
+  floodDepthLabel: string;
+  floodMaxMeters: number;
+  floodSourceLabel: string;
+  highTideRankCode: number;
+  highTideDepthLabel: string;
+  highTideMaxMeters: number;
+}
+
 export interface PickedFeatureInfo {
   title: string;
   subtitle?: string;
   layerHint?: string;
   properties: Array<{ key: string; value: string }>;
+  /** クリック地点の地理座標（3D建物等の垂直避難チェックや診断用） */
+  pickedPosition?: {
+    longitude: number;
+    latitude: number;
+  };
+  /** PLATEAU 3D建築物クリック時の公式浸水ランク・高さ情報 */
+  buildingFloodProfile?: BuildingFloodProfile;
   /** 避難所マーカークリック時の地上視点移動用座標 */
   groundViewTarget?: {
     longitude: number;

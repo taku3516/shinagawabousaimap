@@ -7,13 +7,31 @@ import {
   ExternalLink,
   Landmark,
   Printer,
+  Route,
+  Video,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DATA_SOURCES } from '../config/dataSources';
+import { RubyText, useI18n } from '../core/i18n';
+import { FamilyReunionPanel } from './FamilyReunionPanel';
+import {
+  SubsidyMatcherPanel,
+  type SubsidyMatchContext,
+} from './SubsidyMatcherPanel';
+
+export type PreparednessModalTab =
+  | 'stockpile'
+  | 'alerts'
+  | 'reunion'
+  | 'timeline'
+  | 'supports';
 
 interface PreparednessModalProps {
   open: boolean;
+  initialTab?: PreparednessModalTab;
+  subsidyContext?: SubsidyMatchContext;
+  onFocusLocation?: (longitude: number, latitude: number) => void;
   onClose: () => void;
 }
 
@@ -41,17 +59,51 @@ interface OfficialPreparednessData {
     summary: string;
     docs: string;
   }>;
+  consolationMoney?: Array<{
+    disasterType: string;
+    damageKind: string;
+    degree: string;
+    scale: string;
+    household: string;
+    amount: string;
+  }>;
+  consolationMoneySource?: {
+    title: string;
+    url: string;
+  };
 }
 
-type ModalTab = 'stockpile' | 'alerts' | 'timeline' | 'supports';
+interface WaterCameraItem {
+  name: string;
+  area: string;
+  videoUrl: string;
+  kind: 'river' | 'sea';
+}
 
 let cachedData: OfficialPreparednessData | null = null;
+let cachedCameras: WaterCameraItem[] | null = null;
 
-export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
-  const [tab, setTab] = useState<ModalTab>('stockpile');
+export function PreparednessModal({
+  open,
+  initialTab = 'stockpile',
+  subsidyContext,
+  onFocusLocation,
+  onClose,
+}: PreparednessModalProps) {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<PreparednessModalTab>(initialTab);
   const [official, setOfficial] = useState<OfficialPreparednessData | null>(
     () => cachedData
   );
+  const [cameras, setCameras] = useState<WaterCameraItem[]>(
+    () => cachedCameras ?? []
+  );
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
 
   // 在宅避難・備蓄シミュレーター状態
   const [people, setPeople] = useState<number>(2);
@@ -70,16 +122,47 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
   const [tlNote, setTlNote] = useState('');
 
   useEffect(() => {
-    if (!open || cachedData) return;
-    fetch(DATA_SOURCES.localBoundaries.preparednessOfficialJson)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: OfficialPreparednessData | null) => {
-        if (d) {
-          cachedData = d;
-          setOfficial(d);
-        }
-      })
-      .catch(() => {});
+    if (!open) return;
+    if (!cachedData) {
+      fetch(DATA_SOURCES.localBoundaries.preparednessOfficialJson)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: OfficialPreparednessData | null) => {
+          if (d) {
+            cachedData = d;
+            setOfficial(d);
+          }
+        })
+        .catch(() => {});
+    }
+    if (!cachedCameras) {
+      fetch(DATA_SOURCES.localBoundaries.waterCamerasGeoJson)
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            geo: {
+              features?: Array<{ properties?: Record<string, unknown> }>;
+            } | null
+          ) => {
+            if (!geo?.features) return;
+            const list: WaterCameraItem[] = geo.features
+              .map((f) => {
+                const p = f.properties ?? {};
+                return {
+                  name: String(p['名称'] || ''),
+                  area: String(p['河川・水域'] || ''),
+                  videoUrl: String(p['ライブ映像URL'] || ''),
+                  kind: (p['_cameraType'] === 'sea' ? 'sea' : 'river') as
+                    | 'river'
+                    | 'sea',
+                };
+              })
+              .filter((c) => c.name && c.videoUrl);
+            cachedCameras = list;
+            setCameras(list);
+          }
+        )
+        .catch(() => {});
+    }
   }, [open]);
 
   if (!open) return null;
@@ -101,7 +184,9 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
         <div className="modal-header">
           <div className="modal-title-row">
             <ClipboardCheck size={18} />
-            <h2>在宅避難・備蓄診断 ＆ 警戒レベル発令基準</h2>
+            <h2>
+              <RubyText text={t('prepTitle')} />
+            </h2>
           </div>
           <button
             type="button"
@@ -122,7 +207,9 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
             onClick={() => setTab('stockpile')}
           >
             <Building2 size={14} />
-            <span>マンション在宅避難・備蓄</span>
+            <span>
+              <RubyText text={t('prepTabStockpile')} />
+            </span>
           </button>
           <button
             type="button"
@@ -132,7 +219,21 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
             onClick={() => setTab('alerts')}
           >
             <AlertTriangle size={14} />
-            <span>風水害 警戒レベル・発令基準</span>
+            <span>
+              <RubyText text={t('prepTabAlerts')} />
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'reunion'}
+            className={`prep-tab ${tab === 'reunion' ? 'is-active' : ''}`}
+            onClick={() => setTab('reunion')}
+          >
+            <Route size={14} />
+            <span>
+              <RubyText text={t('prepTabReunion')} />
+            </span>
           </button>
           <button
             type="button"
@@ -142,7 +243,9 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
             onClick={() => setTab('timeline')}
           >
             <CalendarClock size={14} />
-            <span>マイ・タイムライン作成</span>
+            <span>
+              <RubyText text={t('prepTabTimeline')} />
+            </span>
           </button>
           <button
             type="button"
@@ -152,7 +255,9 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
             onClick={() => setTab('supports')}
           >
             <Landmark size={14} />
-            <span>品川区×東京都 支援制度</span>
+            <span>
+              <RubyText text={t('prepTabSupports')} />
+            </span>
           </button>
         </div>
 
@@ -324,7 +429,7 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
                     目黒川・立会川・東京湾のリアルタイム水位・雨量
                   </strong>
                   <p>
-                    豪雨・台風時は東京都建設局「水防災総合情報システム」で最新水位を確認してください。
+                    豪雨・台風時は東京都建設局「水防災総合情報システム」と公式ライブカメラで最新状況を確認してください。
                   </p>
                 </div>
                 <a
@@ -336,6 +441,36 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
                   東京都 河川水位を見る <ExternalLink size={12} />
                 </a>
               </div>
+
+              {cameras.length > 0 && (
+                <div className="prep-official-list">
+                  <h4 className="prep-subheading">
+                    <Video size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                    東京都公式 河川・水門ライブカメラ（品川区・周辺流域 {cameras.length}基）
+                  </h4>
+                  <div className="water-camera-grid">
+                    {cameras.map((cam, idx) => (
+                      <a
+                        key={`${cam.name}-${idx}`}
+                        href={cam.videoUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="water-camera-chip"
+                      >
+                        <span
+                          className={`cam-badge ${cam.kind === 'sea' ? 'is-sea' : 'is-river'}`}
+                        >
+                          {cam.kind === 'sea' ? '水門・海面' : cam.area || '河川'}
+                        </span>
+                        <strong className="cam-name">{cam.name}</strong>
+                        <span className="cam-action">
+                          YouTubeライブ <ExternalLink size={11} />
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {official && official.alertLevels.length > 0 && (
                 <>
@@ -401,6 +536,16 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
                 </>
               )}
             </div>
+          )}
+
+          {tab === 'reunion' && (
+            <FamilyReunionPanel
+              initialTownName={subsidyContext?.townName}
+              onFocusLocation={(lon, lat) => {
+                onFocusLocation?.(lon, lat);
+                onClose();
+              }}
+            />
           )}
 
           {tab === 'timeline' && (
@@ -529,88 +674,163 @@ export function PreparednessModal({ open, onClose }: PreparednessModalProps) {
           {tab === 'supports' && (
             <div className="prep-section">
               <p className="modal-intro">
-                自宅やマンションの防災対策に活用できる、品川区および東京都の主な公式助成・支援制度です（最新要件・申請方法は各公式ページをご確認ください）。
+                自宅・マンションの<strong>発災前の備え（補助金・アドバイザー派遣・要配慮者支援）</strong>から、<strong>万が一被災した後の生活再建（り災証明・品川区見舞金・東京都生活再建支援金）</strong>まで、品川区および東京都の最新公式情報のみを網羅しています（最新要件・受付期間は必ず各公式ページをご確認ください）。
               </p>
 
-              <div className="diagnosis-support-list">
-                <div className="diagnosis-support-card">
-                  <div className="support-card-top">
-                    <span className="support-badge is-ward">品川区</span>
-                    <a
-                      href="https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="support-link"
-                    >
-                      品川区防災ポータル <ExternalLink size={11} />
-                    </a>
-                  </div>
-                  <strong className="support-title">
-                    感震ブレーカー設置費補助（区内全域の既設住宅）
-                  </strong>
-                  <p className="support-summary">
-                    地震時の通電火災を防ぐ感震ブレーカーの設置費用を補助。分電盤タイプは費用の5/6（上限8万円・高齢者等世帯は7/8・上限10万円）、コンセントタイプは全額（上限3万円）。
-                  </p>
+              <SubsidyMatcherPanel context={subsidyContext} />
+
+              {/* 被災後の生活再建支援（り災証明・品川区見舞金CSV・東京都生活再建支援制度） */}
+              <div className="prep-official-list post-disaster-block">
+                <h4>
+                  もし被災してしまったら：り災証明 ＆ 生活再建・見舞金（品川区×東京都 公式制度）
+                </h4>
+
+                <div className="prep-warning-box" style={{ marginBottom: 12 }}>
+                  <strong>【最重要】り災証明書・被災証明書（品川区）を申請する前の鉄則</strong>
+                  <ul>
+                    <li>
+                      公的支援金・見舞金・保険金請求・税減免の基礎となる証明書です（品川区電子申請サービス、または防災課・各地域センター窓口で申請）。
+                    </li>
+                    <li>
+                      <strong>片付けや修理をする前に、必ず被害状況を多方向から写真・動画で記録</strong>してください（建物全景・室内被害・浸水時はメジャー等で浸水深が分かる写真）。
+                    </li>
+                    <li>
+                      品川区は東京三弁護士会と「災害発生時における特別法律相談に関する協定」を締結しており、被災後の法律相談・災害ケースマネジメント体制も整備しています。
+                    </li>
+                  </ul>
                 </div>
 
-                <div className="diagnosis-support-card">
-                  <div className="support-card-top">
-                    <span className="support-badge is-metro">品川区×東京都</span>
-                    <a
-                      href="https://www.city.shinagawa.tokyo.jp/PC/kankyo/kankyo-toshikeikaku/kankyo-toshikeikaku-funenka/index.html"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="support-link"
-                    >
-                      不燃化特区案内 <ExternalLink size={11} />
-                    </a>
+                {/* 品川区公式 火災・風水害見舞金 CSV 実データ表 */}
+                {official?.consolationMoney && official.consolationMoney.length > 0 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <h5 className="prep-sub-h5">
+                      ① 品川区「小災害見舞金（火災・風水害見舞金）」公式オープンデータ（CC BY 4.0）
+                    </h5>
+                    <p className="post-disaster-note">
+                      災害救助法の適用に至らない小規模な火災・風水害等で住宅や事業所に被害を受けた場合、品川区防災課（電子申請対応）へ申請できます。
+                    </p>
+                    <div className="prep-table-wrap">
+                      <table className="prep-table">
+                        <thead>
+                          <tr>
+                            <th>被害の種類</th>
+                            <th>被災の程度</th>
+                            <th>世帯区分</th>
+                            <th>見舞金額</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {official.consolationMoney.map((m, idx) => (
+                            <tr key={idx}>
+                              <td>
+                                <strong>{m.disasterType}</strong>
+                                <br />
+                                <small>{m.damageKind}</small>
+                              </td>
+                              <td>
+                                {m.degree}
+                                {m.scale && m.scale !== '－' ? `（${m.scale}）` : ''}
+                              </td>
+                              <td>{m.household}</td>
+                              <td>
+                                <strong>{m.amount}</strong>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                  <strong className="support-title">
-                    不燃化特区支援制度（木造住宅密集地域対策）
-                  </strong>
-                  <p className="support-summary">
-                    重点整備地域における老朽建築物の除却・不燃化建替え費用の助成、専門家派遣、固定資産税・都市計画税の減免等を実施。
-                  </p>
-                </div>
+                )}
 
-                <div className="diagnosis-support-card">
-                  <div className="support-card-top">
-                    <span className="support-badge is-metro">東京都×品川区</span>
+                {/* 東京都 被災者生活再建支援制度（国制度＋都上乗せ・都独自半壊支援） */}
+                <div>
+                  <h5 className="prep-sub-h5">
+                    ② 東京都「被災者生活再建支援制度」（国制度 ＋ 都上乗せ・都独自制度）
+                  </h5>
+                  <p className="post-disaster-note">
+                    東京都では国の支援法に加え、<strong>都独自の上乗せ</strong>および国制度の対象外となる<strong>「半壊」世帯への都独自支給</strong>を実施しています（下表は複数世帯の上限額。<strong>単身世帯は各4分の3</strong>）。
+                  </p>
+                  <div className="prep-table-wrap">
+                    <table className="prep-table">
+                      <thead>
+                        <tr>
+                          <th>住宅の被害程度</th>
+                          <th>基礎支援金</th>
+                          <th>加算支援金（再建方法別）</th>
+                          <th>総支給上限（複数世帯）</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>
+                            <strong>全壊</strong>（損害50%以上）
+                            <br />
+                            <small>国制度＋都上乗せ</small>
+                          </td>
+                          <td>100万円</td>
+                          <td>建設・購入 300万円／補修 200万円／賃貸 150万円</td>
+                          <td>
+                            <strong>最大 400万円</strong>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>
+                            <strong>大規模半壊</strong>（40%以上50%未満）
+                            <br />
+                            <small>国制度＋都上乗せ</small>
+                          </td>
+                          <td>50万円</td>
+                          <td>建設・購入 250万円／補修 150万円／賃貸 100万円</td>
+                          <td>
+                            <strong>最大 300万円</strong>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>
+                            <strong>中規模半壊</strong>（30%以上40%未満）
+                            <br />
+                            <small>国制度＋都上乗せ</small>
+                          </td>
+                          <td>対象外</td>
+                          <td>建設・購入 200万円／補修 120万円／賃貸 80万円</td>
+                          <td>
+                            <strong>最大 200万円</strong>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>
+                            <strong>半壊</strong>（20%以上30%未満）
+                            <br />
+                            <small>東京都独自制度</small>
+                          </td>
+                          <td>対象外</td>
+                          <td>建設・購入 200万円／補修 120万円／賃貸 80万円</td>
+                          <td>
+                            <strong>最大 200万円</strong>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="post-disaster-links">
                     <a
                       href="https://www.bousai.metro.tokyo.lg.jp/"
                       target="_blank"
                       rel="noreferrer"
-                      className="support-link"
+                      className="ve-link-ext"
                     >
-                      東京都防災ホームページ <ExternalLink size={11} />
+                      東京都防災ホームページ（被災者生活再建支援） <ExternalLink size={11} />
                     </a>
-                  </div>
-                  <strong className="support-title">
-                    東京とどまるマンション ＆ 品川区マンション防災伴走支援
-                  </strong>
-                  <p className="support-summary">
-                    東京都による管理組合の防災資器材備蓄支援（とどまるマンション）と、品川区の「しながわ防災学校（マンションコース）」・専門家伴走支援を活用できます。
-                  </p>
-                </div>
-
-                <div className="diagnosis-support-card">
-                  <div className="support-card-top">
-                    <span className="support-badge is-ward">品川区</span>
                     <a
                       href="https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html"
                       target="_blank"
                       rel="noreferrer"
-                      className="support-link"
+                      className="ve-link-ext"
                     >
-                      詳細を見る <ExternalLink size={11} />
+                      品川区公式 防災ポータル（り災証明・見舞金） <ExternalLink size={11} />
                     </a>
                   </div>
-                  <strong className="support-title">
-                    携帯トイレ配布 ＆ 防災用品販売あっせん
-                  </strong>
-                  <p className="support-summary">
-                    断水時のトイレ確保に向けた携帯トイレ配布のほか、家具転倒防止器具・簡易感震ブレーカー等を区があっせん価格で提供しています。
-                  </p>
                 </div>
               </div>
 

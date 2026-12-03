@@ -6,6 +6,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { CATEGORY_META } from '../../config/appConfig';
+import { RubyText } from '../../core/i18n';
 import type { DataReliability, LayerRuntimeState } from '../../core/types';
 import { DynamicControls } from './DynamicControls';
 
@@ -66,7 +67,9 @@ export function LayerCard({
           }}
         >
           <div className="layer-name-row">
-            <span className="layer-name">{layer.name}</span>
+            <span className="layer-name">
+              <RubyText text={layer.name} />
+            </span>
             {status === 'loading' && (
               <Loader2 size={14} className="spin-icon" aria-label="読み込み中" />
             )}
@@ -110,7 +113,9 @@ export function LayerCard({
       {expanded && (
         <div className="layer-card-body">
           {layer.description && (
-            <p className="layer-description">{layer.description}</p>
+            <p className="layer-description">
+              <RubyText text={layer.description} />
+            </p>
           )}
 
           {enabled && layer.controls && layer.controls.length > 0 && (

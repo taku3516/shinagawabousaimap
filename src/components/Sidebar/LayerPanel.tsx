@@ -1,11 +1,15 @@
 import {
+  AlertTriangle,
+  BarChart3,
   BookOpen,
+  Building2,
   ChevronsDown,
   ChevronsUp,
   ClipboardCheck,
   Compass,
   Eye,
   EyeOff,
+  Globe,
   Layers,
   Map as MapIcon,
   MapPin,
@@ -44,6 +48,7 @@ import {
   fetchShinagawaJmaWarnings,
   type ShinagawaJmaAlertState,
 } from '../../core/jmaWarningService';
+import { LOCALE_OPTIONS, RubyText, useI18n } from '../../core/i18n';
 import { AuthSyncBar } from './AuthSyncBar';
 import {
   ChokaiDirectoryPanel,
@@ -57,6 +62,26 @@ const SIDEBAR_COLLAPSED_KEY = 'shinagawa-bousai-sidebar-collapsed-v1';
 const EXPANDED_CARDS_KEY = 'shinagawa-bousai-expanded-cards-v1';
 
 type PanelMode = 'layers' | 'chokai' | 'pins';
+type LayerGroup = 'hazard' | 'spots' | 'boundaries';
+
+/** category が water / earthquake のうち、施設・スポット系に分類するレイヤーID */
+const SPOT_LAYER_IDS = new Set<string>([
+  'shinagawa-sandbags',
+  'water-live-cameras',
+  'firefighting-assets',
+  'shinagawa-hiyari-hatto',
+]);
+
+function getLayerGroup(state: LayerRuntimeState): LayerGroup {
+  if (state.layer.category === 'base') return 'boundaries';
+  if (
+    state.layer.category === 'facility' ||
+    SPOT_LAYER_IDS.has(state.id)
+  ) {
+    return 'spots';
+  }
+  return 'hazard';
+}
 
 interface LayerPanelProps {
   states: LayerRuntimeState[];
@@ -78,6 +103,7 @@ interface LayerPanelProps {
   onApplyScenarioPreset: (preset: ScenarioPreset) => void;
   onShareView: () => void;
   onOpenPreparedness: () => void;
+  onOpenDistrictDashboard: () => void;
   onOpenReferences: () => void;
   onToggle: (id: string, enabled: boolean) => void;
   onSetManyEnabled: (ids: string[], enabled: boolean) => void;
@@ -103,6 +129,7 @@ interface LayerPanelProps {
   selectedTownName: string | null;
   onSelectChokai: (record: ChokaiRecord) => void;
   onDiagnoseChokai: (record: ChokaiRecord) => void;
+  onOpenChokaiDrillSheet?: (record: ChokaiRecord) => void;
   onSelectTown: (record: ChochomokuRecord) => void;
   onDiagnoseTown: (record: ChochomokuRecord) => void;
 }
@@ -148,6 +175,7 @@ export function LayerPanel({
   onApplyScenarioPreset,
   onShareView,
   onOpenPreparedness,
+  onOpenDistrictDashboard,
   onOpenReferences,
   onToggle,
   onSetManyEnabled,
@@ -170,14 +198,18 @@ export function LayerPanel({
   selectedTownName,
   onSelectChokai,
   onDiagnoseChokai,
+  onOpenChokaiDrillSheet,
   onSelectTown,
   onDiagnoseTown,
 }: LayerPanelProps) {
+  const { locale, rubyEnabled, setLocale, setRubyEnabled, t, tScenario } =
+    useI18n();
   const [collapsed, setCollapsed] = useState<boolean>(loadInitialCollapsed);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
     loadInitialExpandedIds
   );
   const [panelMode, setPanelMode] = useState<PanelMode>('layers');
+  const [layerGroup, setLayerGroup] = useState<LayerGroup>('hazard');
   const [selectedCategory, setSelectedCategory] = useState<
     LayerCategory | 'all'
   >('all');
@@ -242,10 +274,31 @@ export function LayerPanel({
     [pins, pinVisibilityPrefs]
   );
 
+  const groupCounts = useMemo(() => {
+    const counts: Record<LayerGroup, { active: number; total: number }> = {
+      hazard: { active: 0, total: 0 },
+      spots: { active: 0, total: 0 },
+      boundaries: { active: 0, total: 0 },
+    };
+    for (const s of states) {
+      const g = getLayerGroup(s);
+      counts[g].total += 1;
+      if (s.enabled) counts[g].active += 1;
+    }
+    return counts;
+  }, [states]);
+
   const filteredStates = useMemo(() => {
     const q = query.trim().toLowerCase();
     return states.filter((s) => {
-      if (selectedCategory !== 'all' && s.layer.category !== selectedCategory) {
+      if (getLayerGroup(s) !== layerGroup) {
+        return false;
+      }
+      if (
+        layerGroup === 'hazard' &&
+        selectedCategory !== 'all' &&
+        s.layer.category !== selectedCategory
+      ) {
         return false;
       }
       if (!q) return true;
@@ -254,7 +307,7 @@ export function LayerPanel({
         (s.layer.description?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [states, selectedCategory, query]);
+  }, [states, layerGroup, selectedCategory, query]);
 
   const filteredIds = useMemo(
     () => filteredStates.map((s) => s.id),
@@ -342,8 +395,10 @@ export function LayerPanel({
             <ShieldAlert size={17} />
           </div>
           <div className="sidebar-brand-text">
-            <h1>{APP_META.title}</h1>
-            <span className="brand-sub">{APP_META.subtitle}</span>
+            <h1>
+              <RubyText text={t('appTitle')} />
+            </h1>
+            <span className="brand-sub">{t('appSubtitle')}</span>
           </div>
         </div>
 
@@ -356,6 +411,15 @@ export function LayerPanel({
             aria-label="在宅避難・備蓄診断と警戒レベル発令基準を開く"
           >
             <ClipboardCheck size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onOpenDistrictDashboard}
+            title="5大地区・130町丁目 防災カルテ比較ダッシュボード"
+            aria-label="5大地区・130町丁目 防災カルテ比較ダッシュボードを開く"
+          >
+            <BarChart3 size={15} />
           </button>
           <button
             type="button"
@@ -396,6 +460,42 @@ export function LayerPanel({
         </div>
       </div>
 
+      {/* 多言語（やさしい日本語・EN・中文・한국어）＆ ルビ（ふりがな）切替バー */}
+      <div className="locale-ruby-bar" aria-label="言語とふりがな設定">
+        <div className="locale-pills" role="group" aria-label="表示言語">
+          <Globe size={12} className="locale-globe-icon" />
+          {LOCALE_OPTIONS.map((opt) => (
+            <button
+              key={opt.code}
+              type="button"
+              className={`locale-pill ${locale === opt.code ? 'is-active' : ''}`}
+              onClick={() => setLocale(opt.code)}
+              title={opt.label}
+            >
+              {opt.shortLabel}
+            </button>
+          ))}
+        </div>
+        {(locale === 'ja' || locale === 'ja-easy') && (
+          <button
+            type="button"
+            className={`ruby-toggle-btn ${rubyEnabled ? 'is-active' : ''}`}
+            onClick={() => setRubyEnabled(!rubyEnabled)}
+            title="防災用語・地名の漢字にふりがな（ルビ）を表示/非表示"
+            aria-pressed={rubyEnabled}
+          >
+            <span>あ</span>
+            <span>{t('rubyLabel')}</span>
+          </button>
+        )}
+      </div>
+
+      {t('emergencyBanner') && (
+        <div className="multilang-emergency-bar" role="note">
+          <RubyText text={t('emergencyBanner')} />
+        </div>
+      )}
+
       {jmaAlert && (
         <a
           href={jmaAlert.officialUrl}
@@ -406,9 +506,13 @@ export function LayerPanel({
         >
           <span className="jma-live-dot" />
           <span className="jma-live-text">
-            {jmaAlert.items.length === 0
-              ? '気象庁ライブ（品川区）：発表中の警報・注意報なし'
-              : `気象庁ライブ（品川区）：${jmaAlert.items.map((i) => i.label).join('・')}`}
+            {jmaAlert.items.length === 0 ? (
+              <RubyText text={t('jmaNone')} />
+            ) : (
+              <RubyText
+                text={`${t('jmaPrefix')}${jmaAlert.items.map((i) => i.label).join('・')}`}
+              />
+            )}
           </span>
         </a>
       )}
@@ -473,7 +577,9 @@ export function LayerPanel({
             onClick={() => setPanelMode('layers')}
           >
             <Layers size={13} />
-            <span>レイヤー ({activeCount})</span>
+            <span>
+              {t('tabLayers')} ({activeCount})
+            </span>
           </button>
           <button
             type="button"
@@ -483,7 +589,9 @@ export function LayerPanel({
             onClick={() => setPanelMode('chokai')}
           >
             <Users size={13} />
-            <span>地域</span>
+            <span>
+              <RubyText text={t('tabRegion')} />
+            </span>
           </button>
           <button
             type="button"
@@ -494,7 +602,7 @@ export function LayerPanel({
           >
             <MapPin size={13} />
             <span>
-              ピン ({visiblePinCount}/{pins.length})
+              {t('tabPins')} ({visiblePinCount}/{pins.length})
             </span>
           </button>
         </div>
@@ -502,10 +610,69 @@ export function LayerPanel({
 
       {panelMode === 'layers' ? (
         <>
+          <div className="sidebar-submode-bar">
+            <div
+              className="sidebar-mode-tabs sidebar-mode-tabs-full"
+              role="tablist"
+              aria-label="レイヤー分類"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={layerGroup === 'hazard'}
+                className={`mode-tab ${layerGroup === 'hazard' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setLayerGroup('hazard');
+                  setSelectedCategory('all');
+                }}
+              >
+                <AlertTriangle size={12} />
+                <span>
+                  <RubyText text={t('groupHazard')} /> ({groupCounts.hazard.active}/
+                  {groupCounts.hazard.total})
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={layerGroup === 'spots'}
+                className={`mode-tab ${layerGroup === 'spots' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setLayerGroup('spots');
+                  setSelectedCategory('all');
+                }}
+              >
+                <Building2 size={12} />
+                <span>
+                  <RubyText text={t('groupSpots')} /> ({groupCounts.spots.active}/
+                  {groupCounts.spots.total})
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={layerGroup === 'boundaries'}
+                className={`mode-tab ${layerGroup === 'boundaries' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setLayerGroup('boundaries');
+                  setSelectedCategory('all');
+                }}
+              >
+                <MapIcon size={12} />
+                <span>
+                  <RubyText text={t('groupBoundaries')} /> (
+                  {groupCounts.boundaries.active}/{groupCounts.boundaries.total})
+                </span>
+              </button>
+            </div>
+          </div>
+
           <div className="scenario-preset-bar" aria-label="災害シナリオ別おすすめ表示">
             <div className="scenario-preset-label">
               <Sparkles size={11} />
-              <span>目的別ワンタップ表示</span>
+              <span>
+                <RubyText text={t('presetTitle')} />
+              </span>
             </div>
             <div className="scenario-preset-grid">
               {SCENARIO_PRESETS.map((preset) => (
@@ -516,7 +683,7 @@ export function LayerPanel({
                   onClick={() => onApplyScenarioPreset(preset)}
                   title={preset.description}
                 >
-                  {preset.label}
+                  <RubyText text={tScenario(preset.id, preset.label)} />
                 </button>
               ))}
             </div>
@@ -528,34 +695,55 @@ export function LayerPanel({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="レイヤーを検索（例: 高潮, 避難所）"
+              placeholder={
+                layerGroup === 'hazard'
+                  ? t('searchHazard')
+                  : layerGroup === 'spots'
+                  ? t('searchSpots')
+                  : t('searchBoundaries')
+              }
             />
           </div>
 
-          <div className="category-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedCategory === 'all'}
-              className={`cat-tab ${selectedCategory === 'all' ? 'is-active' : ''}`}
-              onClick={() => setSelectedCategory('all')}
-            >
-              すべて
-            </button>
-            {CATEGORY_META.map((cat) => (
+          {layerGroup === 'hazard' && (
+            <div className="category-tabs" role="tablist">
               <button
-                key={cat.id}
                 type="button"
                 role="tab"
-                aria-selected={selectedCategory === cat.id}
-                className={`cat-tab ${selectedCategory === cat.id ? 'is-active' : ''}`}
-                style={{ '--cat-color': cat.accentColor } as React.CSSProperties}
-                onClick={() => setSelectedCategory(cat.id)}
+                aria-selected={selectedCategory === 'all'}
+                className={`cat-tab ${selectedCategory === 'all' ? 'is-active' : ''}`}
+                onClick={() => setSelectedCategory('all')}
               >
-                {cat.shortLabel}
+                {t('catAll')}
               </button>
-            ))}
-          </div>
+              {CATEGORY_META.filter(
+                (cat) =>
+                  cat.id === 'water' ||
+                  cat.id === 'earthquake' ||
+                  cat.id === 'landslide'
+              ).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedCategory === cat.id}
+                  className={`cat-tab ${selectedCategory === cat.id ? 'is-active' : ''}`}
+                  style={{ '--cat-color': cat.accentColor } as React.CSSProperties}
+                  onClick={() => setSelectedCategory(cat.id)}
+                >
+                  <RubyText
+                    text={
+                      cat.id === 'water'
+                        ? t('catWater')
+                        : cat.id === 'earthquake'
+                        ? t('catEarthquake')
+                        : t('catLandslide')
+                    }
+                  />
+                </button>
+              ))}
+            </div>
+          )}
 
           <div
             className="layer-bulk-actions"
@@ -570,7 +758,9 @@ export function LayerPanel({
                 title={`表示中の ${filteredIds.length} 件のレイヤーをすべて表示`}
               >
                 <Eye size={12} />
-                <span>すべて表示</span>
+                <span>
+                  <RubyText text={t('showAll')} />
+                </span>
               </button>
               <button
                 type="button"
@@ -580,7 +770,9 @@ export function LayerPanel({
                 title={`表示中の ${filteredIds.length} 件のレイヤーをすべて非表示`}
               >
                 <EyeOff size={12} />
-                <span>すべて非表示</span>
+                <span>
+                  <RubyText text={t('hideAll')} />
+                </span>
               </button>
             </div>
             <div className="bulk-action-group">
@@ -592,7 +784,9 @@ export function LayerPanel({
                 title={`表示中の ${filteredIds.length} 件の詳細パネルをすべて開く`}
               >
                 <ChevronsDown size={12} />
-                <span>すべて開く</span>
+                <span>
+                  <RubyText text={t('expandAll')} />
+                </span>
               </button>
               <button
                 type="button"
@@ -602,16 +796,16 @@ export function LayerPanel({
                 title={`表示中の ${filteredIds.length} 件の詳細パネルをすべて閉じる`}
               >
                 <ChevronsUp size={12} />
-                <span>すべて閉じる</span>
+                <span>
+                  <RubyText text={t('collapseAll')} />
+                </span>
               </button>
             </div>
           </div>
 
           <div className="layer-list">
             {filteredStates.length === 0 ? (
-              <div className="empty-state">
-                該当するレイヤーが見つかりません。
-              </div>
+              <div className="empty-state">{t('noLayersFound')}</div>
             ) : (
               filteredStates.map((state) => (
                 <LayerCard
@@ -642,6 +836,7 @@ export function LayerPanel({
               updateCollapsed(true);
             }
           }}
+          onOpenDrillSheet={onOpenChokaiDrillSheet}
           onSelectTown={(rec) => {
             onSelectTown(rec);
             if (window.innerWidth <= 768) {

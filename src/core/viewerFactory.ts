@@ -1,6 +1,11 @@
 import * as Cesium from 'cesium';
 import { BASE_MAP_OPTIONS, CAMERA_PRESETS } from '../config/appConfig';
-import type { BaseMapOption, CameraPreset, PickedFeatureInfo } from './types';
+import type {
+  BaseMapOption,
+  BuildingFloodProfile,
+  CameraPreset,
+  PickedFeatureInfo,
+} from './types';
 
 /** 日本域のバウンディングボックス（地理院タイルの範囲外404リクエストを防止） */
 const JAPAN_BOUNDS = Cesium.Rectangle.fromDegrees(122.0, 20.0, 154.0, 46.0);
@@ -179,6 +184,107 @@ export function pickCoordinatesAt(
   };
 }
 
+function decodeFloodRankMeta(
+  rankCode: number,
+  isHighTide: boolean
+): { label: string; maxMeters: number } {
+  if (rankCode <= 0) return { label: '浸水想定なし', maxMeters: 0 };
+  if (rankCode === 1) {
+    return isHighTide
+      ? { label: '1.0m未満（床下〜1階床上）', maxMeters: 1.0 }
+      : { label: '0.5m未満（床下浸水目安）', maxMeters: 0.5 };
+  }
+  if (rankCode === 2) {
+    return isHighTide
+      ? { label: '1.0m〜3.0m（1階床上〜軒下）', maxMeters: 3.0 }
+      : { label: '0.5m〜3.0m（1階床上浸水）', maxMeters: 3.0 };
+  }
+  if (rankCode === 3) {
+    return { label: '3.0m〜5.0m（2階浸水相当）', maxMeters: 5.0 };
+  }
+  if (rankCode === 4) {
+    return { label: '5.0m〜10.0m（3〜4階浸水相当）', maxMeters: 10.0 };
+  }
+  if (rankCode === 5) {
+    return { label: '10.0m〜20.0m（5階以上浸水相当）', maxMeters: 20.0 };
+  }
+  return { label: '20.0m以上', maxMeters: 20.0 };
+}
+
+function toFiniteNumber(val: unknown): number | null {
+  if (val === undefined || val === null || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
+
+function extractBuildingFloodProfile(
+  feature: Cesium.Cesium3DTileFeature
+): BuildingFloodProfile | undefined {
+  const height =
+    toFiniteNumber(feature.getProperty('計測高さ')) ??
+    toFiniteNumber(feature.getProperty('measuredHeight')) ??
+    toFiniteNumber(feature.getProperty('高さ'));
+  const rawStories =
+    toFiniteNumber(feature.getProperty('地上階数')) ??
+    toFiniteNumber(feature.getProperty('storeysAboveGround'));
+
+  const kJonan =
+    '城南地区河川流域（都道府県管理区間）_L2（想定最大規模）_浸水ランクコード';
+  const kMeguro =
+    '古川水系渋谷川・古川・目黒川水系目黒川・呑川水系呑川・立会川水系立会川・内川水系内川（都道府県管理区間）_L2（想定最大規模）_浸水ランクコード';
+  const kTamagawa =
+    '多摩川水系多摩川・浅川・大栗川（国管理区間）_L2（想定最大規模）_浸水ランクコード';
+  const kHtd =
+    '高潮浸水想定_東京都高潮浸水想定区域図（令和6年12月19日）_浸水ランクコード';
+
+  const rJonan = toFiniteNumber(feature.getProperty(kJonan)) ?? 0;
+  const rMeguro = toFiniteNumber(feature.getProperty(kMeguro)) ?? 0;
+  const rTamagawa = toFiniteNumber(feature.getProperty(kTamagawa)) ?? 0;
+  const rHtd = toFiniteNumber(feature.getProperty(kHtd)) ?? 0;
+
+  // 建物高さも浸水ランク属性もない3D地物（洪水ポリゴン単体など）は対象外
+  if (height === null && rawStories === null && rJonan === 0 && rMeguro === 0 && rTamagawa === 0 && rHtd === 0) {
+    return undefined;
+  }
+
+  let floodRankCode = 0;
+  let floodSourceLabel = '浸水想定区域外';
+  const candidates: Array<{ rank: number; label: string }> = [
+    { rank: rMeguro, label: '目黒川・立会川等 L2想定' },
+    { rank: rJonan, label: '城南地区河川流域 L2想定' },
+    { rank: rTamagawa, label: '多摩川水系 L2想定' },
+  ];
+  for (const c of candidates) {
+    if (c.rank > floodRankCode) {
+      floodRankCode = c.rank;
+      floodSourceLabel = c.label;
+    }
+  }
+
+  const floodMeta = decodeFloodRankMeta(floodRankCode, false);
+  const htdMeta = decodeFloodRankMeta(rHtd, true);
+
+  let storiesAboveGround: number | null = rawStories !== null && rawStories > 0 ? Math.round(rawStories) : null;
+  let storiesEstimated = false;
+  if (storiesAboveGround === null && height !== null && height > 0) {
+    storiesAboveGround = Math.max(1, Math.round(height / 3.2));
+    storiesEstimated = true;
+  }
+
+  return {
+    buildingHeightMeters: height,
+    storiesAboveGround,
+    storiesEstimated,
+    floodRankCode,
+    floodDepthLabel: floodMeta.label,
+    floodMaxMeters: floodMeta.maxMeters,
+    floodSourceLabel,
+    highTideRankCode: rHtd,
+    highTideDepthLabel: htdMeta.label,
+    highTideMaxMeters: htdMeta.maxMeters,
+  };
+}
+
 /**
  * 3D空間上のクリック位置から地物情報（PLATEAU建物 / 浸水モデル / 避難所 / 緊急輸送道路 等）を抽出
  */
@@ -210,11 +316,16 @@ export function pickFeatureInfo(
       picked.getProperty('usage') ||
       picked.getProperty('浸水ランク');
 
+    const pickedPos = pickCoordinatesAt(viewer, position) ?? undefined;
+    const buildingFloodProfile = extractBuildingFloodProfile(picked);
+
     return {
       title: nameVal ? String(nameVal) : '3D都市モデル地物',
       subtitle: usageVal ? String(usageVal) : 'PLATEAU 3D Tiles',
       layerHint: 'PLATEAU 3D',
       properties: properties.slice(0, 14),
+      pickedPosition: pickedPos,
+      buildingFloodProfile,
     };
   }
 

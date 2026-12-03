@@ -1,5 +1,8 @@
 import { ExternalLink, Eye, Info, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { RubyText } from '../../core/i18n';
 import type { PickedFeatureInfo } from '../../core/types';
+import type { VerticalEvacVisualState } from '../../core/verticalEvacRenderer';
+import { VerticalEvacPanel } from './VerticalEvacPanel';
 
 interface FeatureInspectorProps {
   feature: PickedFeatureInfo | null;
@@ -8,6 +11,14 @@ interface FeatureInspectorProps {
   onFlyToGroundView: (longitude: number, latitude: number) => void;
   onExitGroundView: () => void;
   onDiagnoseTarget?: (longitude: number, latitude: number, label: string) => void;
+  onRenderVerticalEvac?: (state: VerticalEvacVisualState) => void;
+  onAnimateVerticalEvac?: (
+    state: VerticalEvacVisualState,
+    onProgress: (depth: number) => void,
+    onComplete: () => void
+  ) => void;
+  onClearVerticalEvac?: () => void;
+  onOpenSubsidyDiagnosis?: () => void;
 }
 
 export function FeatureInspector({
@@ -17,6 +28,10 @@ export function FeatureInspector({
   onFlyToGroundView,
   onExitGroundView,
   onDiagnoseTarget,
+  onRenderVerticalEvac,
+  onAnimateVerticalEvac,
+  onClearVerticalEvac,
+  onOpenSubsidyDiagnosis,
 }: FeatureInspectorProps) {
   if (!feature) return null;
 
@@ -29,9 +44,13 @@ export function FeatureInspector({
         <div className="inspector-title-group">
           <Info size={16} className="inspector-icon" />
           <div>
-            <h3>{feature.title}</h3>
+            <h3>
+              <RubyText text={feature.title} />
+            </h3>
             {feature.subtitle && (
-              <span className="inspector-subtitle">{feature.subtitle}</span>
+              <span className="inspector-subtitle">
+                <RubyText text={feature.subtitle} />
+              </span>
             )}
           </div>
         </div>
@@ -44,6 +63,41 @@ export function FeatureInspector({
           <X size={16} />
         </button>
       </div>
+
+      {feature.buildingFloodProfile &&
+        feature.pickedPosition &&
+        onRenderVerticalEvac &&
+        onAnimateVerticalEvac &&
+        onClearVerticalEvac && (
+          <VerticalEvacPanel
+            profile={feature.buildingFloodProfile}
+            position={feature.pickedPosition}
+            buildingTitle={feature.title}
+            onRenderVisual={onRenderVerticalEvac}
+            onAnimateRise={onAnimateVerticalEvac}
+            onClearVisual={onClearVerticalEvac}
+            onOpenSubsidyDiagnosis={onOpenSubsidyDiagnosis}
+          />
+        )}
+
+      {!feature.groundViewTarget && feature.pickedPosition && onDiagnoseTarget && (
+        <div className="inspector-action-bar">
+          <button
+            type="button"
+            className="ground-view-btn"
+            onClick={() =>
+              onDiagnoseTarget(
+                feature.pickedPosition!.longitude,
+                feature.pickedPosition!.latitude,
+                feature.title
+              )
+            }
+          >
+            <ShieldCheck size={15} />
+            <span>この建物の総合防災カルテを診断</span>
+          </button>
+        </div>
+      )}
 
       {feature.groundViewTarget && (
         <div className="inspector-action-bar">
@@ -96,7 +150,9 @@ export function FeatureInspector({
             const isUrl = /^https?:\/\/\S+$/i.test(prop.value.trim());
             return (
               <div key={prop.key} className="inspector-prop-row">
-                <dt>{prop.key}</dt>
+                <dt>
+                  <RubyText text={prop.key} />
+                </dt>
                 <dd>
                   {isUrl ? (
                     <a
@@ -109,7 +165,7 @@ export function FeatureInspector({
                       <ExternalLink size={12} />
                     </a>
                   ) : (
-                    prop.value
+                    <RubyText text={prop.value} />
                   )}
                 </dd>
               </div>

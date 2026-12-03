@@ -1223,25 +1223,533 @@ async function appendSeismicSubsidiesToPreparedness() {
   );
 }
 
+// 18b. 品川区公式「火災・風水害見舞金」CSV を preparedness JSON へ統合
+async function appendConsolationMoneyToPreparedness() {
+  const url =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/huusuigaimimaikin.csv';
+  const prepPath = path.join(OUT_DIR, 'shinagawa_preparedness_official.json');
+  if (!fs.existsSync(prepPath)) return;
+  const prep = JSON.parse(fs.readFileSync(prepPath, 'utf8'));
+
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`);
+  const text = decodeCsvBuffer(await res.arrayBuffer());
+  const rows = parseCsv(text).slice(1);
+  const clean = (s) =>
+    String(s || '')
+      .replace(/\r?\n/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const consolationMoney = rows
+    .map((cols) => ({
+      disasterType: clean(cols[0]),
+      damageKind: clean(cols[1]),
+      degree: clean(cols[2]),
+      scale: clean(cols[3]),
+      household: clean(cols[4]),
+      amount: clean(cols[5]),
+    }))
+    .filter((x) => x.disasterType && x.amount);
+
+  prep.consolationMoney = consolationMoney;
+  prep.consolationMoneySource = {
+    title: '品川区「火災・風水害見舞金」公式オープンデータ（CC BY 4.0）',
+    url,
+  };
+  fs.writeFileSync(prepPath, JSON.stringify(prep, null, 2));
+  console.log(
+    `[consolation_money] appended ${consolationMoney.length} records -> ${prepPath}`
+  );
+}
+
+// 19. 東京都福祉局 車椅子使用者対応トイレのバリアフリー情報（令和7年度更新版・品川区内）
+async function buildBarrierFreeToilets() {
+  const url =
+    'https://www.opendata.metro.tokyo.lg.jp/fukushi/R07/01/3_koukyoshisetsu_barieer_free_wc.csv';
+  const recs = await fetchCsvRecords(url);
+
+  // 同一施設・同一座標の複数トイレを1施設に集約し、設備の充実度を統合
+  const byKey = new Map();
+  for (const r of recs) {
+    const addr = String(r['市区町村・番地'] || '').trim();
+    if (!addr.includes('品川区')) continue;
+    const lon = Number(r['経度']);
+    const lat = Number(r['緯度']);
+    if (!isNearShinagawa(lat, lon)) continue;
+
+    const facilityName = String(r['施設名'] || '').trim();
+    if (!facilityName) continue;
+    const key = `${facilityName}|${lon.toFixed(5)}|${lat.toFixed(5)}`;
+    const hasOstomate = r['オストメイト用設備がある'] === '○';
+    const hasDiaper = r['乳幼児用おむつ交換台等を備えている'] === '○';
+    const hasCareBed = r['介助用ベッドを備えている'] === '○';
+    const hasWheelchairTurn =
+      r['車椅子が転回できる（直径150cm以上の円が内接できる）'] === '○';
+    const hasEmergencyBtn =
+      r['非常用呼び出しボタンを設置している'] === '○';
+    const floor = String(r['設置フロア'] || '').trim();
+
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, {
+        facilityName,
+        address: `東京都${addr}`,
+        lon,
+        lat,
+        count: 1,
+        floors: floor ? new Set([floor]) : new Set(),
+        ostomate: hasOstomate,
+        diaper: hasDiaper,
+        careBed: hasCareBed,
+        wheelchairTurn: hasWheelchairTurn,
+        emergencyBtn: hasEmergencyBtn,
+        note: String(r['備考'] || '').trim(),
+      });
+    } else {
+      prev.count += 1;
+      if (floor) prev.floors.add(floor);
+      prev.ostomate = prev.ostomate || hasOstomate;
+      prev.diaper = prev.diaper || hasDiaper;
+      prev.careBed = prev.careBed || hasCareBed;
+      prev.wheelchairTurn = prev.wheelchairTurn || hasWheelchairTurn;
+      prev.emergencyBtn = prev.emergencyBtn || hasEmergencyBtn;
+    }
+  }
+
+  const features = Array.from(byKey.values()).map((item) => {
+    const badges = [];
+    if (item.wheelchairTurn) badges.push('車いす転回可');
+    if (item.ostomate) badges.push('オストメイト');
+    if (item.diaper) badges.push('おむつ交換台');
+    if (item.careBed) badges.push('介助用ベッド');
+    if (item.emergencyBtn) badges.push('非常呼出ボタン');
+
+    return {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [item.lon, item.lat] },
+      properties: {
+        名称: item.facilityName,
+        区分: 'バリアフリートイレ（車いす対応）',
+        所在地: item.address,
+        設置箇所数: `${item.count}カ所`,
+        設置フロア: Array.from(item.floors).slice(0, 5).join('・') || '施設内',
+        対応設備: badges.join(' / ') || '車いす対応',
+        オストメイト: item.ostomate ? 'あり' : 'なし',
+        おむつ交換台: item.diaper ? 'あり' : 'なし',
+        介助用ベッド: item.careBed ? 'あり' : 'なし',
+        備考: item.note || undefined,
+        出典: '東京都福祉局「車椅子使用者対応トイレのバリアフリー情報（令和7年度更新版）」（CC BY 4.0）',
+        _ostomate: item.ostomate,
+        _diaper: item.diaper,
+        _careBed: item.careBed,
+        _lon: item.lon,
+        _lat: item.lat,
+      },
+    };
+  });
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_barrier_free_toilets.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      meta: {
+        sourceTitle:
+          '東京都福祉局「車椅子使用者対応トイレのバリアフリー情報（令和7年度更新版）」',
+        sourceUrl: url,
+        license: 'CC BY 4.0',
+        count: features.length,
+        updatedAt: new Date().toISOString(),
+      },
+      features,
+    })
+  );
+  console.log(`[barrier_free_toilets] wrote ${features.length} facilities -> ${outPath}`);
+}
+
+// 20. 品川区公式 子育て・児童施設（子育てネウボラ児童センター ＋ 区立幼稚園）
+async function buildChildcareFacilities() {
+  const neuboraUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/kosodateneubora.csv';
+  const kinderUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/kindergarten.csv';
+
+  const [neuboraRecs, kinderRecs] = await Promise.all([
+    fetchCsvRecords(neuboraUrl),
+    fetchCsvRecords(kinderUrl),
+  ]);
+
+  const features = [];
+
+  for (const r of neuboraRecs) {
+    const name = String(r['施設名'] || '').trim();
+    const lat = Number(String(r['緯度'] || '').trim());
+    const lon = Number(String(r['経度'] || '').trim());
+    if (!name || !isNearShinagawa(lat, lon)) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: {
+        名称: name,
+        区分: '児童センター（子育てネウボラ相談実施）',
+        所在地: `東京都品川区${String(r['所在地'] || '').trim()}`,
+        電話番号: String(r['電話番号'] || '').trim(),
+        実施曜日: String(r['実施曜日'] || '').trim(),
+        出典: '品川区公式オープンデータ「子育てネウボラ相談実施児童センター一覧」（CC BY 4.0）',
+        _kind: 'children_center',
+        _lon: lon,
+        _lat: lat,
+      },
+    });
+  }
+
+  for (const r of kinderRecs) {
+    const name = String(r['園名'] || '').trim();
+    const lat = Number(String(r['緯度'] || '').trim());
+    const lon = Number(String(r['経度'] || '').trim());
+    if (!name || !isNearShinagawa(lat, lon)) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: {
+        名称: name,
+        区分: `区立幼稚園（${String(r['種別'] || '').trim() || '幼稚園'}）`,
+        所在地: `東京都品川区${String(r['所在地'] || '').trim()}`,
+        電話番号: String(r['電話'] || '').trim(),
+        最寄り駅: String(r['最寄り駅'] || '').replace(/\r?\n/g, ' ').trim(),
+        出典: '品川区公式オープンデータ「区立幼稚園」（CC BY 4.0）',
+        _kind: 'kindergarten',
+        _lon: lon,
+        _lat: lat,
+      },
+    });
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_childcare_facilities.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      meta: {
+        sourceTitle:
+          '品川区公式オープンデータ「子育てネウボラ相談実施児童センター一覧」「区立幼稚園」',
+        license: 'CC BY 4.0',
+        count: features.length,
+        updatedAt: new Date().toISOString(),
+      },
+      features,
+    })
+  );
+  console.log(`[childcare_facilities] wrote ${features.length} facilities -> ${outPath}`);
+}
+
+// 21. 東京都公式 河川監視カメラ（建設局）＋ 海面ライブカメラ（港湾局）品川区・周辺流域
+async function buildWaterCameras() {
+  const riverUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/kensetsu/R4/130001_river-monitoring-cameras.csv';
+  const seaUrl =
+    'https://www.opendata.metro.tokyo.lg.jp/kouwan/130001_sea-camera.csv';
+
+  const [riverRes, seaRes] = await Promise.all([
+    fetch(riverUrl),
+    fetch(seaUrl),
+  ]);
+
+  const features = [];
+
+  if (riverRes.ok) {
+    const riverText = decodeCsvBuffer(await riverRes.arrayBuffer());
+    const recs = toRecords(riverText);
+    for (const r of recs) {
+      const name = String(r['観測所名（映像監視局）'] || '').trim();
+      const riverName = String(r['河川名'] || '').trim();
+      const videoUrl = String(r['URL（動画）'] || '').trim();
+      const lat = Number(r['緯度']);
+      const lon = Number(r['経度']);
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      // 品川区周辺流域（目黒川・立会川・古川・渋谷川・呑川・多摩川下流）
+      const inRange =
+        (lat >= 35.55 && lat <= 35.66 && lon >= 139.67 && lon <= 139.79) ||
+        riverName.includes('目黒川') ||
+        riverName.includes('立会川');
+      if (!inRange) continue;
+
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: {
+          名称: `${riverName} ${name} 監視カメラ`,
+          区分: '河川監視カメラ（東京都建設局）',
+          河川・水域: riverName,
+          ライブ映像URL: videoUrl,
+          公式水位システム:
+            'https://www.kasen-suibo.metro.tokyo.lg.jp/im/uryosuii/tsim0102g.html',
+          出典: '東京都建設局「河川監視カメラ位置情報データ」（CC BY 4.0）',
+          _cameraType: 'river',
+          _videoUrl: videoUrl,
+          _lon: lon,
+          _lat: lat,
+        },
+      });
+    }
+  }
+
+  if (seaRes.ok) {
+    const seaText = decodeCsvBuffer(await seaRes.arrayBuffer());
+    const rows = parseCsv(seaText).slice(1);
+    for (const cols of rows) {
+      const name = String(cols[1] || '').trim();
+      const lat = Number(cols[2]);
+      const lon = Number(cols[3]);
+      const videoUrl = String(cols[4] || '').trim();
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      if (!(lat >= 35.55 && lat <= 35.66 && lon >= 139.72 && lon <= 139.81)) {
+        continue;
+      }
+
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: {
+          名称: name,
+          区分: '海面・水門ライブカメラ（東京都港湾局）',
+          河川・水域: '東京湾・運河・水門',
+          ライブ映像URL: videoUrl,
+          公式水位システム:
+            'https://www.kasen-suibo.metro.tokyo.lg.jp/im/uryosuii/tsim0102g.html',
+          出典: '東京都港湾局「海面ライブカメラ位置情報データ」（CC BY 4.0）',
+          _cameraType: 'sea',
+          _videoUrl: videoUrl,
+          _lon: lon,
+          _lat: lat,
+        },
+      });
+    }
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_water_cameras.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      meta: {
+        sourceTitle:
+          '東京都建設局「河川監視カメラ位置情報データ」・東京都港湾局「海面ライブカメラ位置情報データ」',
+        license: 'CC BY 4.0',
+        count: features.length,
+        updatedAt: new Date().toISOString(),
+      },
+      features,
+    })
+  );
+  console.log(`[water_cameras] wrote ${features.length} cameras -> ${outPath}`);
+}
+
+// 22. 品川区公式「応急給水槽」の位置情報（okyukyusuiso.csv）
+async function buildEmergencyWaterTanks() {
+  const url =
+    'https://www.opendata.metro.tokyo.lg.jp/shinagawa/okyukyusuiso.csv';
+  const recs = await fetchCsvRecords(url);
+  const features = [];
+  let idx = 1;
+  for (const r of recs) {
+    const cap = Number(String(r['容量'] || '').trim());
+    const lat = Number(String(r['緯度'] || '').trim());
+    const lon = Number(String(r['経度'] || '').trim());
+    if (!isNearShinagawa(lat, lon)) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: {
+        名称: `品川区 応急給水槽 #${idx}（${Number.isFinite(cap) && cap > 0 ? `${cap.toLocaleString()}t` : '容量未記載'}）`,
+        区分: '品川区 応急給水槽（災害時生活・飲料水拠点）',
+        貯水容量: Number.isFinite(cap) && cap > 0 ? `${cap.toLocaleString()} トン` : '情報なし',
+        出典: '品川区公式オープンデータ「応急給水槽の位置情報」（CC BY 4.0）',
+        _capacityTon: Number.isFinite(cap) ? cap : 0,
+        _lon: lon,
+        _lat: lat,
+      },
+    });
+    idx++;
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_emergency_water_tanks.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      meta: {
+        sourceTitle: '品川区「応急給水槽の位置情報」（CC BY 4.0）',
+        sourceUrl: url,
+        license: 'CC BY 4.0',
+        count: features.length,
+        updatedAt: new Date().toISOString(),
+      },
+      features,
+    })
+  );
+  console.log(`[emergency_water_tanks] wrote ${features.length} tanks -> ${outPath}`);
+}
+
+// 23. 品川区公式「ヒヤリハットマップ情報」（令和元年〜令和5年 統合）
+async function buildHiyariHatto() {
+  const yearSources = [
+    { year: '令和5年度', url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/hiyari_hatto_r5.csv' },
+    { year: '令和4年度', url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/hiyari_hatto_r4.csv' },
+    { year: '令和3年度', url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/hiyari_hatto_r3.csv' },
+    { year: '令和2年度', url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/hiyari_hatto_r2.csv' },
+    { year: '令和元年度', url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/hiyari_hatto_r1.csv' },
+  ];
+
+  const features = [];
+  for (const src of yearSources) {
+    try {
+      const recs = await fetchCsvRecords(src.url);
+      for (const r of recs) {
+        const lat = Number(String(r['緯度'] || '').trim());
+        const lon = Number(String(r['経度'] || '').trim());
+        if (!isNearShinagawa(lat, lon)) continue;
+        const org = String(r['所属団体名'] || '').trim();
+        const addr = String(r['地点住所'] || '').trim();
+        const traffic = String(r['交通状況'] || '').trim();
+        const summary = String(r['概要'] || '').replace(/\r?\n/g, ' ').trim();
+        const timing = String(r['発生時期'] || '').trim();
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [lon, lat] },
+          properties: {
+            名称: addr ? `ヒヤリハット（${addr}）` : `ヒヤリハット（${org || src.year}）`,
+            区分: `ヒヤリハット地点（${src.year}）`,
+            報告団体: org || '品川区地域団体',
+            発生時期: timing || src.year,
+            地点住所: addr || '品川区内',
+            交通状況: traffic || '歩行者・自転車・車両等',
+            危険概要: summary || '見通し・通行上の注意箇所',
+            出典: `品川区公式オープンデータ「ヒヤリハットマップ情報（${src.year}）」（CC BY 4.0）`,
+            _year: src.year,
+            _lon: lon,
+            _lat: lat,
+          },
+        });
+      }
+    } catch (e) {
+      console.warn(`[hiyari_hatto] skip ${src.year}:`, e.message);
+    }
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_hiyari_hatto.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      meta: {
+        sourceTitle: '品川区「ヒヤリハットマップ情報（令和元〜5年度）」（CC BY 4.0）',
+        license: 'CC BY 4.0',
+        count: features.length,
+        updatedAt: new Date().toISOString(),
+      },
+      features,
+    })
+  );
+  console.log(`[hiyari_hatto] wrote ${features.length} points -> ${outPath}`);
+}
+
+// 24. 品川区公式「指定道路現況図」（要調査箇所・2号・3号・4号道路 統合GeoJSON）
+async function buildDesignatedRoads() {
+  const sources = [
+    {
+      kind: '要調査箇所（幅員・接道確認要）',
+      code: 'youchosa',
+      url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/youchosa.geojson',
+    },
+    {
+      kind: '建築基準法42条1項2号道路（開発道路）',
+      code: '2go',
+      url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/2godoro.geojson',
+    },
+    {
+      kind: '建築基準法42条1項3号道路（既存道路）',
+      code: '3go',
+      url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/3godoro.geojson',
+    },
+    {
+      kind: '建築基準法42条1項4号道路（計画道路）',
+      code: '4go',
+      url: 'https://www.opendata.metro.tokyo.lg.jp/shinagawa/4godoro.geojson',
+    },
+  ];
+
+  const features = [];
+  for (const s of sources) {
+    try {
+      const res = await fetch(s.url);
+      if (!res.ok) continue;
+      const geo = await res.json();
+      for (const f of geo.features ?? []) {
+        if (!f.geometry) continue;
+        features.push({
+          type: 'Feature',
+          geometry: f.geometry,
+          properties: {
+            名称: s.kind,
+            区分: String(f.properties?.['種別'] || s.kind),
+            出典: '品川区公式オープンデータ「指定道路現況図」（CC BY 4.0）',
+            _roadCode: s.code,
+          },
+        });
+      }
+    } catch (e) {
+      console.warn(`[designated_roads] skip ${s.code}:`, e.message);
+    }
+  }
+
+  const outPath = path.join(OUT_DIR, 'shinagawa_designated_roads.geojson');
+  fs.writeFileSync(
+    outPath,
+    JSON.stringify({
+      type: 'FeatureCollection',
+      meta: {
+        sourceTitle: '品川区「指定道路現況図（要調査・2号/3号/4号道路）」（CC BY 4.0）',
+        license: 'CC BY 4.0',
+        count: features.length,
+        updatedAt: new Date().toISOString(),
+      },
+      features,
+    })
+  );
+  console.log(`[designated_roads] wrote ${features.length} road polygons -> ${outPath}`);
+}
+
 async function main() {
-  await buildShelterDetails();
-  await buildSandbags();
-  await buildTempStay();
-  await buildWaterStations();
-  await buildMedicalAid();
-  await buildSecondaryShelters();
-  await buildDisasterRadio();
-  await buildFireStations();
-  await buildPreparednessOfficial();
-  await buildStayAndEvacRoutes();
-  await enrichChokaiWithAssemblyAreas();
-  await buildPublicWifi();
-  await buildPoliceStations();
-  await buildSchoolDistricts();
-  await buildFirefightingAssets();
-  await buildKitakuSupport();
-  await buildDisasterHospitals();
-  await appendSeismicSubsidiesToPreparedness();
+  const onlyNew = process.argv.includes('--only-new');
+  if (!onlyNew) {
+    await buildShelterDetails();
+    await buildSandbags();
+    await buildTempStay();
+    await buildWaterStations();
+    await buildMedicalAid();
+    await buildSecondaryShelters();
+    await buildDisasterRadio();
+    await buildFireStations();
+    await buildPreparednessOfficial();
+    await buildStayAndEvacRoutes();
+    await enrichChokaiWithAssemblyAreas();
+    await buildPublicWifi();
+    await buildPoliceStations();
+    await buildSchoolDistricts();
+    await buildFirefightingAssets();
+    await buildKitakuSupport();
+    await buildDisasterHospitals();
+    await appendSeismicSubsidiesToPreparedness();
+  }
+  await appendConsolationMoneyToPreparedness();
+  await buildBarrierFreeToilets();
+  await buildChildcareFacilities();
+  await buildWaterCameras();
+  await buildEmergencyWaterTanks();
+  await buildHiyariHatto();
+  await buildDesignatedRoads();
 }
 
 main().catch((err) => {

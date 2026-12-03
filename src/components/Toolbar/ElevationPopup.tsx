@@ -1,4 +1,5 @@
 import { Loader2, MapPin, Mountain, ShieldCheck, X } from 'lucide-react';
+import { RubyText, useI18n } from '../../core/i18n';
 import type { ClickedElevationInfo } from '../../core/types';
 
 interface ElevationPopupProps {
@@ -14,6 +15,7 @@ export function ElevationPopup({
   onAddPinHere,
   onDiagnoseHere,
 }: ElevationPopupProps) {
+  const { t } = useI18n();
   if (!info) return null;
 
   // 画面端からはみ出さないようにポップアップ座標をクランプ
@@ -42,7 +44,9 @@ export function ElevationPopup({
       <div className="elevation-popup-header">
         <div className="elevation-title-wrap">
           <Mountain size={15} className="elevation-icon" />
-          <span>クリック地点の海抜標高</span>
+          <span>
+            <RubyText text={t('elevTitle')} />
+          </span>
         </div>
         <button
           type="button"
@@ -95,7 +99,9 @@ export function ElevationPopup({
           onClick={() => onDiagnoseHere(info.longitude, info.latitude)}
         >
           <ShieldCheck size={13} />
-          <span>防災カルテ診断</span>
+          <span>
+            <RubyText text={t('elevDiagnose')} />
+          </span>
         </button>
         <button
           type="button"
@@ -103,7 +109,9 @@ export function ElevationPopup({
           onClick={() => onAddPinHere(info.longitude, info.latitude)}
         >
           <MapPin size={13} />
-          <span>マイピン登録</span>
+          <span>
+            <RubyText text={t('elevAddPin')} />
+          </span>
         </button>
       </div>
     </div>

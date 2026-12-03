@@ -8,12 +8,17 @@ import { PlateauBuildingLayer } from './base/PlateauBuildingLayer';
 import { PlateauInfra3DLayer } from './base/PlateauInfra3DLayer';
 import { PlateauUrbanPlanMvtLayer } from './base/PlateauUrbanPlanMvtLayer';
 import { ShinagawaBorderLayer } from './base/ShinagawaBorderLayer';
+import { DesignatedRoadLayer } from './earthquake/DesignatedRoadLayer';
 import { EmergencyRouteLayer } from './earthquake/EmergencyRouteLayer';
 import { FirefightingAssetsLayer } from './earthquake/FirefightingAssetsLayer';
+import { HiyariHattoLayer } from './earthquake/HiyariHattoLayer';
 import { SeismicIntensityLayer } from './earthquake/SeismicIntensityLayer';
 import { StayAndEvacRouteLayer } from './earthquake/StayAndEvacRouteLayer';
+import { BarrierFreeToiletLayer } from './facility/BarrierFreeToiletLayer';
+import { ChildcareFacilityLayer } from './facility/ChildcareFacilityLayer';
 import { DisasterBaseHospitalLayer } from './facility/DisasterBaseHospitalLayer';
 import { DisasterRadioLayer } from './facility/DisasterRadioLayer';
+import { EmergencyWaterTankLayer } from './facility/EmergencyWaterTankLayer';
 import { FireStationLayer } from './facility/FireStationLayer';
 import { KitakuSupportLayer } from './facility/KitakuSupportLayer';
 import { MedicalAidLayer } from './facility/MedicalAidLayer';
@@ -30,6 +35,7 @@ import { Flood3DLayer } from './water/Flood3DLayer';
 import { FloodDurationLayer } from './water/FloodDurationLayer';
 import { HighTide3DLayer } from './water/HighTide3DLayer';
 import { SandbagStationLayer } from './water/SandbagStationLayer';
+import { WaterCameraLayer } from './water/WaterCameraLayer';
 
 /**
  * 災害・都市レイヤー登録レジストリ（プラグイン方式）
@@ -45,27 +51,33 @@ import { SandbagStationLayer } from './water/SandbagStationLayer';
  */
 export function createDefaultLayers(): DisasterLayer[] {
   return [
-    // 水害（洪水・高潮・浸水継続時間・水防用土のう置場：すべて公式実データ）
+    // 水害（洪水・高潮・浸水継続時間・水防用土のう置場・河川/水門ライブカメラ：すべて公式実データ）
     new Flood3DLayer(),
     new HighTide3DLayer(),
     new FloodDurationLayer(),
     new SandbagStationLayer(),
+    new WaterCameraLayer(),
 
-    // 地震・想定震度・液状化・火災延焼・地区内残留・緊急輸送・初期消火（すべて公式実データ）
+    // 地震・想定震度・液状化・火災延焼・地区内残留・緊急輸送・狭あい指定道路・ヒヤリハット・初期消火（すべて公式実データ）
     new SeismicIntensityLayer(),
     new LiquefactionLayer(),
     new FireSpreadLayer(),
     new StayAndEvacRouteLayer(),
     new EmergencyRouteLayer(),
+    new DesignatedRoadLayer(),
+    new HiyariHattoLayer(),
     new FirefightingAssetsLayer(),
 
     // 土砂災害
     new LandslideHazardLayer(),
 
-    // 避難所・二次避難所・給水・災害拠点病院・医療救護・一時滞在・帰宅支援・消防・警察・Wi-Fi・防災無線・公園・鉄道
+    // 避難所・二次避難所・バリアフリートイレ・子育て施設・給水・災害拠点病院・医療救護・一時滞在・帰宅支援・消防・警察・Wi-Fi・防災無線・公園・鉄道
     new ShelterLayer(),
     new SecondaryShelterLayer(),
+    new BarrierFreeToiletLayer(),
+    new ChildcareFacilityLayer(),
     new WaterStationLayer(),
+    new EmergencyWaterTankLayer(),
     new DisasterBaseHospitalLayer(),
     new MedicalAidLayer(),
     new TempStayFacilityLayer(),

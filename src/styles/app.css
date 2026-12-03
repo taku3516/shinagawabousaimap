@@ -475,6 +475,7 @@ a:focus-visible {
   position: relative;
   padding: 9px 12px 6px;
   background: #ffffff;
+  flex-shrink: 0;
 }
 
 .sidebar-search .search-icon {
@@ -510,11 +511,13 @@ a:focus-visible {
 /* カテゴリタブ */
 .category-tabs {
   display: flex;
-  gap: 5px;
-  padding: 6px 12px 9px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 10px;
   border-bottom: 1px solid var(--border-subtle);
   background: #ffffff;
+  flex-shrink: 0;
 }
 
 .cat-tab {
@@ -550,6 +553,7 @@ a:focus-visible {
   padding: 7px 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
+  flex-shrink: 0;
 }
 
 .bulk-action-group {
@@ -3851,4 +3855,1054 @@ a:focus-visible {
   background: #ffffff;
   font-size: 13px;
   color: #111827;
+}
+
+/* ===== 3D Vertical Evacuation Checker (自宅階数×浸水チェッカー) ===== */
+.vertical-evac-box {
+  margin: 10px 12px 6px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: #f0f9ff;
+  border: 1.5px solid #38bdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vertical-evac-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0369a1;
+}
+
+.vertical-evac-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 11.5px;
+  color: #334155;
+}
+
+.vertical-evac-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.vertical-evac-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ve-tab {
+  padding: 5px 6px;
+  border-radius: 7px;
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ve-tab.is-active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.ve-floor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #0f172a;
+}
+
+.ve-action-row {
+  display: flex;
+  gap: 6px;
+}
+
+.ve-play-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #0369a1;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ve-play-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.ve-clear-btn {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #94a3b8;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+}
+
+.ve-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.ve-verdict strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.ve-verdict p {
+  margin: 0;
+}
+
+.ve-verdict.is-danger {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+}
+
+.ve-verdict.is-caution {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+.ve-verdict.is-safe {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #166534;
+}
+
+.ve-subsidy-hint {
+  font-size: 11px;
+  color: #1e293b;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ve-subsidy-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ve-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid #0284c7;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ve-link-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.ve-source-note {
+  font-size: 10px;
+  color: #64748b;
+}
+
+/* ===== Subsidy Double Matcher (都×区 補助金診断) ===== */
+.subsidy-matcher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.subsidy-matcher-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.subsidy-matcher-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.subsidy-context-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.subsidy-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.subsidy-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 12.5px;
+}
+
+.subsidy-amount-pill {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.subsidy-caution {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.subsidy-cat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.subsidy-cat-tab {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.subsidy-cat-tab.is-active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.subsidy-cat-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.subsidy-contact-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.subsidy-source-line {
+  margin-top: 5px;
+  font-size: 10px;
+  color: #64748b;
+}
+
+.post-disaster-block {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1.5px dashed #cbd5e1;
+}
+
+.prep-sub-h5 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.post-disaster-note {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.post-disaster-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+/* ===== Water Live Camera Grid ===== */
+.water-camera-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.water-camera-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  text-decoration: none;
+  color: #0f172a;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.water-camera-chip:hover {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+.cam-badge {
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.cam-badge.is-river {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.cam-badge.is-sea {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.cam-name {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.cam-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0284c7;
+}
+
+/* ===== Family Reunion Simulator (家族バラバラ合流) ===== */
+.reunion-result-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reunion-summary-banner,
+.drill-meta-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 12.5px;
+  color: #1e3a8a;
+}
+
+.reunion-summary-banner p,
+.drill-meta-banner p {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: #334155;
+}
+
+.reunion-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.reunion-step-card {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reunion-step-card.is-highlight {
+  border-color: #2563eb;
+  background: #f8fafc;
+}
+
+.reunion-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.reunion-step-card ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reunion-note {
+  margin: 0;
+  color: #475569;
+}
+
+/* ===== Chokai Drill Sheet (町会防災訓練シート) ===== */
+.drill-checklist-box {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.drill-checklist-box h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.drill-checklist-items {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.drill-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.drill-check-row input {
+  margin-top: 2px;
+}
+
+/* ===== 5大地区・130町丁目 防災比較ダッシュボード ===== */
+.district-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.district-summary-card {
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.district-summary-card:hover {
+  border-color: #2563eb;
+  background: #f8fafc;
+}
+
+.district-summary-card.is-active {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.dist-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.dist-card-top span {
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+.dist-card-pop {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1e40af;
+}
+
+.dist-card-stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #475569;
+}
+
+.dashboard-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.dashboard-search-box {
+  flex: 1;
+  min-width: 210px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+}
+
+.dashboard-search-box input {
+  border: none;
+  outline: none;
+  width: 100%;
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.dashboard-sort-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.dashboard-sort-wrap select {
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.dashboard-table-wrap {
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.dashboard-table th,
+.dashboard-table td {
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+
+.dist-warn-text {
+  color: #b91c1c;
+  font-weight: 800;
+}
+
+.dashboard-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.sidebar-submode-bar {
+  padding: 6px 12px 7px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+.sidebar-submode-bar .mode-tab {
+  font-size: 11px;
+  padding: 5px 4px;
+  gap: 3px;
+}
+
+/* ===== 多言語切替 ＆ ユニバーサル・ルビ（ふりがな）バー ===== */
+.locale-ruby-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+.locale-pills {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.locale-globe-icon {
+  color: #64748b;
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+
+.locale-pill {
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.25;
+}
+
+.locale-pill.is-active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.ruby-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid #94a3b8;
+  background: #ffffff;
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ruby-toggle-btn.is-active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.multilang-emergency-bar {
+  padding: 6px 12px;
+  background: #fef2f2;
+  border-bottom: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+
+/* ユニバーサル・ルビ（ふりがな）スタイル */
+ruby.universal-ruby {
+  ruby-align: center;
+  ruby-position: over;
+}
+
+ruby.universal-ruby rt {
+  font-size: 0.62em;
+  font-weight: 600;
+  color: #0f766e;
+  letter-spacing: 0.02em;
+}
+
+body[data-ruby='on'] .layer-name,
+body[data-ruby='on'] .layer-description,
+body[data-ruby='on'] .diagnosis-card,
+body[data-ruby='on'] .feature-inspector,
+body[data-ruby='on'] .modal-card {
+  line-height: 1.85;
+}
+
+/* =====================================================================
+ * マルチデバイス最適化（MacBook Air / iPad mini 6 / iPhone 15 Pro）
+ * ===================================================================== */
+
+/* 全環境共通：100dvh対応・モーダル内スクロール暴発防止・タップ遅延抑制 */
+html,
+body,
+#root,
+.app-shell {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+button,
+a,
+select,
+input {
+  touch-action: manipulation;
+}
+
+.modal-backdrop {
+  padding: max(12px, env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+}
+
+.modal-card,
+.modal-card-wide {
+  max-height: calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.prep-table-wrap,
+.dashboard-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 6種プリセットをMacBook Air / iPad横でも縦を圧迫しない3列×2段に整列 */
+.scenario-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.scenario-preset-btn {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 4px;
+  font-size: 11px;
+}
+
+/* MacBook Air (13/15インチ) & iPad mini 6 横向き (1133×744) の高さコンパクト最適化 */
+@media (max-height: 820px) and (min-width: 769px) {
+  .layer-sidebar {
+    max-height: calc(100dvh - 20px);
+  }
+
+  .sidebar-brand-bar {
+    padding: 8px 10px;
+  }
+
+  .locale-ruby-bar {
+    padding: 4px 10px;
+  }
+
+  .sidebar-map-controls {
+    padding: 5px 10px;
+  }
+
+  .sidebar-header,
+  .sidebar-submode-bar {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .scenario-preset-bar {
+    padding: 5px 10px;
+  }
+
+  .layer-list {
+    min-height: 150px;
+  }
+
+  .feature-inspector,
+  .diagnosis-card {
+    max-height: calc(100dvh - 76px);
+  }
+}
+
+/* iPad mini 6 横向き (1133×744) 等の中幅デスクトップ・タブレット帯：左右パネル非干渉 */
+@media (min-width: 769px) and (max-width: 1180px) {
+  .layer-sidebar {
+    width: 332px;
+  }
+
+  .feature-inspector,
+  .diagnosis-card {
+    width: 344px;
+    max-width: calc(100vw - 364px);
+  }
+
+  .modal-card-wide {
+    width: min(920px, calc(100vw - 32px));
+  }
+}
+
+/* タッチデバイス（iPad mini 6 / iPhone 15 Pro）共通：タップ精度＆慣性スクロール */
+@media (pointer: coarse) {
+  .locale-pill,
+  .ruby-toggle-btn {
+    min-height: 30px;
+    padding: 4px 8px;
+  }
+
+  .ve-tab,
+  .subsidy-cat-tab,
+  .scenario-preset-btn {
+    min-height: 34px;
+  }
+
+  .ve-floor-field input[type='range'] {
+    height: 30px;
+  }
+
+  .layer-list,
+  .diagnosis-body,
+  .feature-inspector {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+/* iPad mini 6 縦向き (744×1133) ＆ iPhone 15 Pro (393×852) 共通（<= 768px） */
+@media (max-width: 768px) {
+  /* Flexbox内での要素圧縮・重なりを完全防止（iPhoneで検索欄の下が被るバグ対策） */
+  .layer-sidebar {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .layer-sidebar > * {
+    flex-shrink: 0 !important;
+  }
+
+  /* 固定値sticky(top: 71px)による下の検索・カテゴリ・一覧への被りを解消 */
+  .sidebar-brand-bar {
+    position: static;
+    top: auto;
+  }
+
+  .sidebar-header {
+    position: static;
+    top: auto;
+  }
+
+  .sidebar-search,
+  .category-tabs,
+  .layer-bulk-actions,
+  .sidebar-submode-bar,
+  .scenario-preset-bar,
+  .locale-ruby-bar {
+    position: relative;
+    z-index: 1;
+    overflow: visible;
+  }
+
+  .category-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* iOS Safari 入力タップ時の自動ズーム（16px未満）を完全防止 */
+  input[type='text'],
+  input[type='search'],
+  input[type='email'],
+  input[type='tel'],
+  select,
+  textarea,
+  .prep-text-input,
+  .dashboard-search-box input,
+  .dashboard-sort-wrap select,
+  .prep-field select {
+    font-size: 16px !important;
+  }
+
+  /* Dynamic Island・上部セーフエリア回避 */
+  .sidebar-reopen-btn {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+
+  /* 総合防災カルテもモバイルでは下部セーフエリア準拠のボトムシート化 */
+  .diagnosis-card {
+    top: auto;
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+    max-height: 74dvh;
+    border-radius: 16px;
+    z-index: 24;
+  }
+
+  /* モーダル内の5タブは横スクロールバー化してはみ出し・縦圧迫を防止 */
+  .prep-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+
+  .prep-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .prep-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .modal-card,
+  .modal-card-wide {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    border-radius: 14px;
+  }
+
+  .scenario-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .scenario-preset-btn {
+    font-size: 12px;
+    padding: 7px 6px;
+  }
+
+  .reunion-steps-grid,
+  .water-camera-grid,
+  .subsidy-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .district-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* iPhone 15 Pro (幅 393px) 専用の極細幅最適化（<= 430px） */
+@media (max-width: 430px) {
+  .sidebar-brand-bar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .sidebar-brand-text h1 {
+    font-size: 13.5px;
+  }
+
+  .sidebar-brand-text .brand-sub {
+    display: none;
+  }
+
+  .sidebar-header-actions {
+    gap: 2px;
+  }
+
+  .sidebar-header-actions .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .locale-ruby-bar {
+    padding: 5px 10px;
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+
+  .locale-pill {
+    font-size: 10.5px;
+    padding: 3px 6px;
+  }
+
+  .sidebar-submode-bar {
+    padding: 5px 10px;
+  }
+
+  .sidebar-submode-bar .mode-tab {
+    font-size: 10px;
+    padding: 6px 2px;
+    white-space: nowrap;
+  }
+
+  .vertical-evac-toggle-row {
+    grid-template-columns: 1fr;
+  }
+
+  .diagnosis-metrics-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .district-summary-grid {
+    grid-template-columns: 1fr;
+  }
 }

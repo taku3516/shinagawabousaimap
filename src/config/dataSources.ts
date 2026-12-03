@@ -148,6 +148,18 @@ export const DATA_SOURCES = {
     kitakuSupportJson: `${BASE_URL}data/shinagawa_kitaku_support.json`,
     /** 東京都保健医療局 災害拠点病院・災害拠点連携病院 GeoJSON（品川区内5病院） */
     disasterHospitalsGeoJson: `${BASE_URL}data/shinagawa_disaster_hospitals.geojson`,
+    /** 東京都福祉局 車椅子使用者対応トイレのバリアフリー情報（令和7年度更新版・品川区内205施設） */
+    barrierFreeToiletsGeoJson: `${BASE_URL}data/shinagawa_barrier_free_toilets.geojson`,
+    /** 品川区公式 子育てネウボラ相談実施児童センター・区立幼稚園 GeoJSON（19施設） */
+    childcareFacilitiesGeoJson: `${BASE_URL}data/shinagawa_childcare_facilities.geojson`,
+    /** 東京都建設局・港湾局 河川監視カメラ＆海面・水門ライブカメラ GeoJSON（19基・YouTube公式URL付） */
+    waterCamerasGeoJson: `${BASE_URL}data/shinagawa_water_cameras.geojson`,
+    /** 品川区公式 応急給水槽 GeoJSON（4カ所・貯水容量付） */
+    emergencyWaterTanksGeoJson: `${BASE_URL}data/shinagawa_emergency_water_tanks.geojson`,
+    /** 品川区公式 ヒヤリハットマップ情報 GeoJSON（令和元〜5年度 99地点） */
+    hiyariHattoGeoJson: `${BASE_URL}data/shinagawa_hiyari_hatto.geojson`,
+    /** 品川区公式 指定道路現況図 GeoJSON（要調査・2号/3号/4号道路 328区域） */
+    designatedRoadsGeoJson: `${BASE_URL}data/shinagawa_designated_roads.geojson`,
   },
 
   /**

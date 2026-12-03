@@ -22,9 +22,10 @@ export const SCENARIO_PRESETS: ScenarioPreset[] = [
   {
     id: 'flood',
     label: '水害・台風',
-    description: '洪水浸水＋継続時間＋3D建物（洪水ランク色分け）＋避難所',
+    description: '洪水浸水＋河川ライブカメラ＋継続時間＋3D建物（洪水色分け）＋避難所',
     enabledLayerIds: [
       'flood-3d',
+      'water-live-cameras',
       'flood-duration',
       'shinagawa-shelters',
       'plateau-buildings',
@@ -50,9 +51,10 @@ export const SCENARIO_PRESETS: ScenarioPreset[] = [
   {
     id: 'hightide',
     label: '高潮・湾岸',
-    description: '高潮浸水＋3D建物（高潮ランク色分け）＋避難所',
+    description: '高潮浸水＋水門ライブカメラ＋3D建物（高潮色分け）＋避難所',
     enabledLayerIds: [
       'hightide-3d',
+      'water-live-cameras',
       'shinagawa-shelters',
       'plateau-buildings',
       'shinagawa-border',
@@ -60,6 +62,47 @@ export const SCENARIO_PRESETS: ScenarioPreset[] = [
     paramOverrides: {
       'plateau-buildings': { colorMode: 'hightide_risk' },
     },
+  },
+  {
+    id: 'accessibility',
+    label: '要配慮者・高齢者',
+    description: '二次避難所（福祉）＋バリアフリートイレ＋医療救護所＋避難所',
+    enabledLayerIds: [
+      'secondary-shelters',
+      'barrier-free-toilets',
+      'medical-aid-stations',
+      'shinagawa-shelters',
+      'shinagawa-border',
+    ],
+    paramOverrides: {
+      'barrier-free-toilets': { filter: 'all', showLabels: true },
+    },
+  },
+  {
+    id: 'childcare',
+    label: '子育て世帯',
+    description: '児童センター・幼稚園＋おむつ交換台トイレ＋医療救護所＋避難所',
+    enabledLayerIds: [
+      'childcare-facilities',
+      'barrier-free-toilets',
+      'medical-aid-stations',
+      'shinagawa-shelters',
+      'shinagawa-border',
+    ],
+    paramOverrides: {
+      'barrier-free-toilets': { filter: 'diaper', showLabels: false },
+    },
+  },
+  {
+    id: 'pet',
+    label: 'ペット同行避難',
+    description: '区民避難所（同行避難対応）＋公園・防災広場＋給水ステーション',
+    enabledLayerIds: [
+      'shinagawa-shelters',
+      'shinagawa-parks',
+      'water-stations',
+      'shinagawa-border',
+    ],
   },
 ];
 

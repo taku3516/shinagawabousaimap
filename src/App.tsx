@@ -2,9 +2,15 @@ import * as Cesium from 'cesium';
 import type { User } from 'firebase/auth';
 import { Loader2, LocateFixed, MapPin, MapPinOff, Ruler } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChokaiDrillModal } from './components/ChokaiDrillModal';
+import { DistrictDashboardModal } from './components/DistrictDashboardModal';
 import { MapCanvas, type MapClickLocation } from './components/MapCanvas';
-import { PreparednessModal } from './components/PreparednessModal';
+import {
+  PreparednessModal,
+  type PreparednessModalTab,
+} from './components/PreparednessModal';
 import { ReferenceModal } from './components/ReferenceModal';
+import type { SubsidyMatchContext } from './components/SubsidyMatcherPanel';
 import type {
   ChochomokuRecord,
   ChokaiRecord,
@@ -35,6 +41,10 @@ import {
 import { MeasureRenderer, type MeasurePoint } from './core/measureRenderer';
 import { buildShareUrl, parseShareUrlParams } from './core/shareUrl';
 import { ShelterGuideRenderer } from './core/shelterGuideRenderer';
+import {
+  VerticalEvacRenderer,
+  type VerticalEvacVisualState,
+} from './core/verticalEvacRenderer';
 import {
   isFirebaseConfigured,
   loadCloudSyncState,
@@ -94,6 +104,9 @@ export function App() {
     new ShelterGuideRenderer()
   );
   const measureRendererRef = useRef<MeasureRenderer>(new MeasureRenderer());
+  const verticalEvacRendererRef = useRef<VerticalEvacRenderer>(
+    new VerticalEvacRenderer()
+  );
   const elevationAbortRef = useRef<AbortController | null>(null);
   const diagnosisAbortRef = useRef<AbortController | null>(null);
   const locateToastTimerRef = useRef<number | null>(null);
@@ -116,6 +129,13 @@ export function App() {
   const [isGroundViewActive, setIsGroundViewActive] = useState(false);
   const [showReferences, setShowReferences] = useState(false);
   const [showPreparedness, setShowPreparedness] = useState(false);
+  const [preparednessTab, setPreparednessTab] =
+    useState<PreparednessModalTab>('stockpile');
+  const [subsidyContext, setSubsidyContext] = useState<
+    SubsidyMatchContext | undefined
+  >(undefined);
+  const [drillChokai, setDrillChokai] = useState<ChokaiRecord | null>(null);
+  const [showDistrictDashboard, setShowDistrictDashboard] = useState(false);
 
   // 総合防災カルテ＋最寄り避難所3Dガイドライン状態
   const [diagnosisLoading, setDiagnosisLoading] = useState(false);
@@ -377,6 +397,7 @@ export function App() {
       locationRendererRef.current.clear(viewerRef.current);
       shelterGuideRef.current.clear(viewerRef.current);
       measureRendererRef.current.clear(viewerRef.current);
+      verticalEvacRendererRef.current.clear(viewerRef.current);
     };
   }, []);
 
@@ -1181,6 +1202,73 @@ export function App() {
     flyToPreset(viewerRef.current, preset);
   }, [activePresetId]);
 
+  const handleRenderVerticalEvac = useCallback((state: VerticalEvacVisualState) => {
+    if (!viewerRef.current || viewerRef.current.isDestroyed()) return;
+    verticalEvacRendererRef.current.render(viewerRef.current, state);
+  }, []);
+
+  const handleAnimateVerticalEvac = useCallback(
+    (
+      state: VerticalEvacVisualState,
+      onProgress: (depth: number) => void,
+      onComplete: () => void
+    ) => {
+      if (!viewerRef.current || viewerRef.current.isDestroyed()) return;
+      verticalEvacRendererRef.current.animateWaterRise(
+        viewerRef.current,
+        state,
+        onProgress,
+        onComplete
+      );
+    },
+    []
+  );
+
+  const handleClearVerticalEvac = useCallback(() => {
+    verticalEvacRendererRef.current.clear(viewerRef.current);
+  }, []);
+
+  const handleOpenPreparednessWithTab = useCallback(
+    (tab: PreparednessModalTab, ctx?: SubsidyMatchContext) => {
+      setPreparednessTab(tab);
+      if (ctx !== undefined) {
+        setSubsidyContext(ctx);
+      }
+      setShowPreparedness(true);
+    },
+    []
+  );
+
+  const handleFocusCoords = useCallback((longitude: number, latitude: number) => {
+    setIsGroundViewActive(false);
+    if (!viewerRef.current || viewerRef.current.isDestroyed()) return;
+    viewerRef.current.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(
+        longitude,
+        latitude - 0.004,
+        560
+      ),
+      orientation: {
+        heading: Cesium.Math.toRadians(0),
+        pitch: Cesium.Math.toRadians(-42),
+        roll: 0,
+      },
+      duration: 1.1,
+    });
+  }, []);
+
+  const handleStartWalkthroughPin = useCallback(
+    (chokai: ChokaiRecord) => {
+      setPendingPinCoords({
+        longitude: chokai.longitude,
+        latitude: chokai.latitude,
+        suggestedAddress: `${chokai.name}（${chokai.addressArea || '品川区'}）まち歩き気づきメモ`,
+      });
+      handleFocusCoords(chokai.longitude, chokai.latitude);
+    },
+    [handleFocusCoords]
+  );
+
   return (
     <div
       className={`app-shell ${
@@ -1213,7 +1301,8 @@ export function App() {
         onSelectBaseMap={handleSelectBaseMap}
         onApplyScenarioPreset={handleApplyScenarioPreset}
         onShareView={handleShareView}
-        onOpenPreparedness={() => setShowPreparedness(true)}
+        onOpenPreparedness={() => handleOpenPreparednessWithTab('stockpile')}
+        onOpenDistrictDashboard={() => setShowDistrictDashboard(true)}
         onOpenReferences={() => setShowReferences(true)}
         onToggle={handleToggleLayer}
         onSetManyEnabled={handleSetManyLayersEnabled}
@@ -1236,6 +1325,7 @@ export function App() {
         selectedTownName={selectedTownName}
         onSelectChokai={handleSelectChokai}
         onDiagnoseChokai={handleDiagnoseChokai}
+        onOpenChokaiDrillSheet={(rec) => setDrillChokai(rec)}
         onSelectTown={handleSelectTown}
         onDiagnoseTown={handleDiagnoseTown}
       />
@@ -1247,12 +1337,17 @@ export function App() {
           setPickedFeature(null);
           updateChokaiHighlight(null);
           updateTownHighlight(null);
+          verticalEvacRendererRef.current.clear(viewerRef.current);
         }}
         onFlyToGroundView={handleFlyToGroundView}
         onExitGroundView={handleExitGroundView}
         onDiagnoseTarget={(lon, lat, label) =>
           runHazardDiagnosis(lon, lat, label)
         }
+        onRenderVerticalEvac={handleRenderVerticalEvac}
+        onAnimateVerticalEvac={handleAnimateVerticalEvac}
+        onClearVerticalEvac={handleClearVerticalEvac}
+        onOpenSubsidyDiagnosis={() => handleOpenPreparednessWithTab('supports')}
       />
 
       <HazardDiagnosisCard
@@ -1264,6 +1359,15 @@ export function App() {
         onFocusShelter={handleFocusShelter}
         onGroundViewShelter={(s) =>
           handleFlyToGroundView(s.longitude, s.latitude)
+        }
+        onOpenSubsidyMatcher={(rep) =>
+          handleOpenPreparednessWithTab('supports', {
+            townName: rep.townName,
+            elevationMeters: rep.elevationMeters,
+            fireRank: rep.regionalRisk?.fireRank ?? null,
+            totalRank: rep.regionalRisk?.totalRank ?? null,
+            liquefactionRank: rep.liquefaction?.rank ?? null,
+          })
         }
         onClose={handleCloseDiagnosis}
       />
@@ -1392,7 +1496,32 @@ export function App() {
       />
       <PreparednessModal
         open={showPreparedness}
+        initialTab={preparednessTab}
+        subsidyContext={subsidyContext}
+        onFocusLocation={handleFocusCoords}
         onClose={() => setShowPreparedness(false)}
+      />
+      <ChokaiDrillModal
+        chokai={drillChokai}
+        onClose={() => setDrillChokai(null)}
+        onStartWalkthroughPin={handleStartWalkthroughPin}
+      />
+      <DistrictDashboardModal
+        open={showDistrictDashboard}
+        onClose={() => setShowDistrictDashboard(false)}
+        onFocusTown={(row) => {
+          void layerManager
+            .setEnabled('shinagawa-chochomoku-border', true)
+            .then(() => updateTownHighlight(row.name));
+          handleFocusCoords(row.longitude, row.latitude);
+        }}
+        onDiagnoseTown={(row) => {
+          void layerManager
+            .setEnabled('shinagawa-chochomoku-border', true)
+            .then(() => updateTownHighlight(row.name));
+          runHazardDiagnosis(row.longitude, row.latitude, `品川区 ${row.name}`);
+          handleFocusCoords(row.longitude, row.latitude);
+        }}
       />
     </div>
   );

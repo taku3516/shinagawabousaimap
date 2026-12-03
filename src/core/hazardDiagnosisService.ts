@@ -298,6 +298,7 @@ async function loadAllDatasets(): Promise<CachedDatasets> {
       seisRes,
       shelterRes,
       waterRes,
+      tankRes,
       sandbagRes,
       medicalRes,
       secondaryRes,
@@ -312,6 +313,9 @@ async function loadAllDatasets(): Promise<CachedDatasets> {
       ),
       fetch(DATA_SOURCES.plateau.sheltersGeoJson).catch(() => null),
       fetch(DATA_SOURCES.localBoundaries.waterStationsGeoJson).catch(() => null),
+      fetch(DATA_SOURCES.localBoundaries.emergencyWaterTanksGeoJson).catch(
+        () => null
+      ),
       fetch(DATA_SOURCES.localBoundaries.sandbagsGeoJson).catch(() => null),
       fetch(DATA_SOURCES.localBoundaries.medicalAidGeoJson).catch(() => null),
       fetch(DATA_SOURCES.localBoundaries.secondarySheltersGeoJson).catch(
@@ -453,8 +457,11 @@ async function loadAllDatasets(): Promise<CachedDatasets> {
     };
 
     await Promise.all([
-      appendPointGeoJson(waterRes, 'water', '災害時給水ステーション', (p) =>
-        String(p['確保水量'] ? `確保水量 ${p['確保水量']}` : p['種別'] || '')
+      appendPointGeoJson(waterRes, 'water', '災害時給水拠点（都・区）', (p) =>
+        String(p['確保水量'] ? `都水道局・確保水量 ${p['確保水量']}` : p['種別'] || '')
+      ),
+      appendPointGeoJson(tankRes, 'water', '災害時給水拠点（都・区）', (p) =>
+        String(p['貯水容量'] ? `品川区 応急給水槽 ${p['貯水容量']}` : '品川区 応急給水槽')
       ),
       appendPointGeoJson(sandbagRes, 'sandbag', '水防用土のう置場', (p) =>
         String(p['設置個数表示'] ? `設置 ${p['設置個数表示']}` : '')
@@ -631,42 +638,42 @@ export async function diagnoseHazardAt(
     }
   }
 
-  // 6) 品川区×東京都 公式防災支援制度・助成金ナビ（地点リスクに連動）
+  // 6) 品川区×東京都 公式防災支援制度・助成金ナビ（地点リスクに連動・最新公式情報）
   const recommendedSupports: SupportProgramRecommendation[] = [];
 
   recommendedSupports.push({
     jurisdiction: '品川区',
-    title: '感震ブレーカー設置費補助（区内全域対象）',
+    title: '感震ブレーカー設置費用の一部補助（区内全域対象）',
     summary:
-      '分電盤タイプは設置費用の5/6（上限8万円・高齢者等世帯は上限10万円）、コンセントタイプは全額（上限3万円）を補助。',
+      '分電盤タイプは費用の5/6（上限8万円・高齢者/障害者等世帯は7/8・上限10万円）、アース付コンセント型は全額（上限3万円）を補助。※事前申請要・都/国上乗せあり。',
     reason:
       regionalRisk && regionalRisk.fireRank >= 3
         ? `この地域は火災危険度ランク${regionalRisk.fireRank}/5のため、通電火災対策の優先度が特に高い地域です。`
         : '大地震後の停電復旧時に起きる通電火災を防ぐため、区内全域の既設住宅で利用できます。',
-    url: 'https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html',
+    url: 'https://www.city.shinagawa.tokyo.jp/PC/bosai/bosai-shien/hogo/1003393.html',
   });
 
   if (regionalRisk && (regionalRisk.fireRank >= 3 || regionalRisk.totalRank >= 3)) {
     recommendedSupports.push({
       jurisdiction: '品川区×東京都',
-      title: '不燃化特区支援制度（建替え・除却助成／税減免）',
+      title: '不燃化特区支援制度（解体除却・建替え・引越し助成／税減免）',
       summary:
-        '木造住宅密集地域における老朽建築物の除却・不燃化建替え費用の助成、専門家派遣、固定資産税・都市計画税の減免等を実施。',
-      reason: `総合危険度ランク${regionalRisk.totalRank}/5（倒壊${regionalRisk.collapseRank}・火災${regionalRisk.fireRank}）の地域のため、不燃化・耐震化支援の該当有無確認をおすすめします。`,
-      url: 'https://www.city.shinagawa.tokyo.jp/PC/kankyo/kankyo-toshikeikaku/kankyo-toshikeikaku-funenka/index.html',
+        '重点整備地域における老朽建築物の解体除却・耐火建築物建替え・転居費用助成、弁護士/建築士等の無料派遣、固定資産税・都市計画税減免を実施（窓口：木密整備推進課 03-5742-6925）。',
+      reason: `総合危険度ランク${regionalRisk.totalRank}/5（倒壊${regionalRisk.collapseRank}・火災${regionalRisk.fireRank}）の地域のため、不燃化特区・耐震化支援の該当確認をおすすめします。`,
+      url: 'https://www.city.shinagawa.tokyo.jp/kankyo/kankyo-toshiseibi/kankyo-toshiseibi-shien/kankyo-toshiseibi-shien-funenkatoru/1004406.html',
     });
   }
 
   recommendedSupports.push({
     jurisdiction: '品川区×東京都',
-    title: '東京とどまるマンション × 品川区マンション防災支援',
+    title: '東京とどまるマンション（都）× 家具転倒防止・マンション防災支援（区）',
     summary:
-      '東京都の防災資器材備蓄支援（とどまるマンション）と、品川区の「しながわ防災学校」「専門家による伴走支援」で集合住宅の在宅避難力を強化。',
+      '東京都の防災資器材・非常用電源・止水板等導入補助（とどまるマンション）と、品川区の家具類転倒等対策器具助成（一般1/2上限5,000円／高齢者・障害者等購入取付助成）・しながわ防災学校を活用できます。',
     reason:
       liquefaction?.rank === 'high' || liquefaction?.rank === 'medium'
         ? '液状化による上下水道管破損・断水リスクに備え、マンションでの携帯トイレ備蓄と排水管確認ルールの整備が重要です。'
         : '品川区民の約8割が集合住宅居住のため、在宅避難に向けた備蓄・管理組合の防災組織化に活用できます。',
-    url: 'https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html',
+    url: 'https://www.mansion-tokyo.metro.tokyo.lg.jp/',
   });
 
   if (
@@ -675,14 +682,14 @@ export async function diagnoseHazardAt(
   ) {
     recommendedSupports.push({
       jurisdiction: '品川区',
-      title: '防災用品販売あっせん ＆ 水防用土のう置場の活用',
+      title: '止水板設置等助成（個人上限100万円・法人上限150万円）＆ 土のう置場',
       summary:
-        '家具転倒防止器具・簡易感震ブレーカー等を区があっせん価格で提供。豪雨時は区内54カ所の土のう置場も利用可能。',
+        '浸水防止用の止水板設置工事費を個人4/5（上限100万円）・法人/管理組合3/5（上限150万円）で助成（※着工前事前申請必須）。豪雨時は区内54カ所の土のう置場も利用可能。',
       reason:
         elev.elevationMeters !== null && elev.elevationMeters < 5
-          ? `海抜 ${elev.elevationMeters.toFixed(1)}m の低地エリアのため、事前の浸水対策（土のう置場確認・止水対策）が有効です。`
-          : '液状化リスクが高いエリアのため、室内の転倒防止・非常用品の確保が重要です。',
-      url: 'https://www.city.shinagawa.tokyo.jp/bosai/bosai/index.html',
+          ? `海抜 ${elev.elevationMeters.toFixed(1)}m の低地エリアのため、事前の浸水対策（止水板助成・土のう置場確認）が有効です。`
+          : '液状化・水害リスクが高いエリアのため、1階や電気室の浸水対策・非常用品の確保が重要です。',
+      url: 'https://www.city.shinagawa.tokyo.jp/PC/kankyo/gesuidou/shisui/1010647.html',
     });
   }
 

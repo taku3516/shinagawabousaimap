@@ -1,4 +1,4 @@
-import { Loader2, MapPin, Search, ShieldCheck } from 'lucide-react';
+import { ClipboardList, Loader2, MapPin, Search, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DATA_SOURCES } from '../../config/dataSources';
 
@@ -33,6 +33,7 @@ interface ChokaiDirectoryPanelProps {
   selectedTownName: string | null;
   onSelectChokai: (record: ChokaiRecord) => void;
   onDiagnoseChokai: (record: ChokaiRecord) => void;
+  onOpenDrillSheet?: (record: ChokaiRecord) => void;
   onSelectTown: (record: ChochomokuRecord) => void;
   onDiagnoseTown: (record: ChochomokuRecord) => void;
 }
@@ -165,6 +166,7 @@ export function ChokaiDirectoryPanel({
   selectedTownName,
   onSelectChokai,
   onDiagnoseChokai,
+  onOpenDrillSheet,
   onSelectTown,
   onDiagnoseTown,
 }: ChokaiDirectoryPanelProps) {
@@ -464,6 +466,17 @@ export function ChokaiDirectoryPanel({
                       <div className="chokai-list-risk">{rec.regionalRisk}</div>
                     </div>
                     <div className="chokai-list-actions">
+                      {onOpenDrillSheet && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="この町会専用の防災訓練＆まち歩き点検シート（A4印刷）を作成"
+                          aria-label={`${rec.name}の防災訓練シート`}
+                          onClick={() => onOpenDrillSheet(rec)}
+                        >
+                          <ClipboardList size={15} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="icon-btn is-diagnose-btn"

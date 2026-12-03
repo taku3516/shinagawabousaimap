@@ -15,6 +15,7 @@ import {
   type HazardDiagnosisReport,
   type NearestShelter,
 } from '../../core/hazardDiagnosisService';
+import { RubyText, useI18n } from '../../core/i18n';
 import type { UserPin } from '../../core/userPins';
 
 interface HazardDiagnosisCardProps {
@@ -25,6 +26,7 @@ interface HazardDiagnosisCardProps {
   onToggleGuide: () => void;
   onFocusShelter: (shelter: NearestShelter) => void;
   onGroundViewShelter: (shelter: NearestShelter) => void;
+  onOpenSubsidyMatcher?: (report: HazardDiagnosisReport) => void;
   onClose: () => void;
 }
 
@@ -42,8 +44,10 @@ export function HazardDiagnosisCard({
   onToggleGuide,
   onFocusShelter,
   onGroundViewShelter,
+  onOpenSubsidyMatcher,
   onClose,
 }: HazardDiagnosisCardProps) {
+  const { t } = useI18n();
   if (!loading && !report) return null;
 
   const handlePrint = () => {
@@ -57,9 +61,13 @@ export function HazardDiagnosisCard({
           <div className="diagnosis-title-group">
             <ShieldCheck size={18} className="diagnosis-icon" />
             <div>
-              <h3>総合防災カルテ</h3>
+              <h3>
+                <RubyText text={t('diagTitle')} />
+              </h3>
               <span className="diagnosis-subtitle">
-                {report ? report.targetLabel : '公式データを横断照会中...'}
+                <RubyText
+                  text={report ? report.targetLabel : '公式データを横断照会中...'}
+                />
               </span>
             </div>
           </div>
@@ -72,7 +80,9 @@ export function HazardDiagnosisCard({
                 title="A4 1枚の防災カードとして印刷・PDF保存"
               >
                 <Printer size={13} />
-                <span>A4印刷</span>
+                <span>
+                  <RubyText text={t('diagPrint')} />
+                </span>
               </button>
             )}
             <button
@@ -106,19 +116,25 @@ export function HazardDiagnosisCard({
             {/* 4つの主要リスク指標グリッド */}
             <div className="diagnosis-metrics-grid">
               <div className="diagnosis-metric-box">
-                <span className="metric-label">海抜標高（1m DEM）</span>
+                <span className="metric-label">
+                  <RubyText text={t('diagElevation')} />
+                </span>
                 <strong className="metric-value">
                   {report.elevationMeters !== null
                     ? `${report.elevationMeters.toFixed(1)} m`
                     : '取得不可'}
                 </strong>
                 {report.elevationHint && (
-                  <span className="metric-sub">{report.elevationHint}</span>
+                  <span className="metric-sub">
+                    <RubyText text={report.elevationHint} />
+                  </span>
                 )}
               </div>
 
               <div className="diagnosis-metric-box">
-                <span className="metric-label">液状化リスク（R7公式）</span>
+                <span className="metric-label">
+                  <RubyText text={t('diagLiquefaction')} />
+                </span>
                 {report.liquefaction ? (
                   <>
                     <strong
@@ -148,7 +164,9 @@ export function HazardDiagnosisCard({
               </div>
 
               <div className="diagnosis-metric-box">
-                <span className="metric-label">都心南部直下（最大）</span>
+                <span className="metric-label">
+                  <RubyText text={t('diagSeismic')} />
+                </span>
                 <strong className="metric-value-sm">
                   {formatSeismicClass(report.seismic?.toshinNanbuMax ?? null)}
                 </strong>
@@ -160,7 +178,9 @@ export function HazardDiagnosisCard({
               </div>
 
               <div className="diagnosis-metric-box">
-                <span className="metric-label">地域危険度（第9回）</span>
+                <span className="metric-label">
+                  <RubyText text={t('diagRegionalRisk')} />
+                </span>
                 {report.regionalRisk ? (
                   <>
                     <strong
@@ -184,7 +204,9 @@ export function HazardDiagnosisCard({
             {/* 最寄り避難所 TOP 3 + 3Dガイドライン切替 */}
             <div className="diagnosis-shelters-section">
               <div className="diagnosis-shelters-header">
-                <span>最寄りの公式避難所 TOP 3</span>
+                <span>
+                  <RubyText text={t('diagNearestShelters')} />
+                </span>
                 <button
                   type="button"
                   className={`guide-toggle-btn ${guideVisible ? 'is-active' : ''}`}
@@ -241,7 +263,9 @@ export function HazardDiagnosisCard({
             {report.nearestResources.length > 0 && (
               <div className="diagnosis-shelters-section">
                 <div className="diagnosis-shelters-header">
-                  <span>周辺の防災拠点（最寄り距離）</span>
+                  <span>
+                    <RubyText text={t('diagNearestResources')} />
+                  </span>
                 </div>
                 <div className="diagnosis-resource-grid">
                   {report.nearestResources.map((r) => (
@@ -288,8 +312,19 @@ export function HazardDiagnosisCard({
                       size={13}
                       style={{ verticalAlign: '-2px', marginRight: 4 }}
                     />
-                    品川区×東京都 防災支援制度ナビ
+                    <RubyText text={t('diagSupports')} />
                   </span>
+                  {onOpenSubsidyMatcher && (
+                    <button
+                      type="button"
+                      className="guide-toggle-btn is-active"
+                      onClick={() => onOpenSubsidyMatcher(report)}
+                    >
+                      <span>
+                        <RubyText text={t('diagDetailedMatch')} />
+                      </span>
+                    </button>
+                  )}
                 </div>
                 <div className="diagnosis-support-list">
                   {report.recommendedSupports.map((sp) => (
