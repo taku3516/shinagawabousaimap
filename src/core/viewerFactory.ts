@@ -185,10 +185,11 @@ export function pickCoordinatesAt(
 }
 
 function decodeFloodRankMeta(
-  rankCode: number,
+  rankCode: number | null,
   isHighTide: boolean
-): { label: string; maxMeters: number } {
-  if (rankCode <= 0) return { label: '浸水想定なし', maxMeters: 0 };
+): { label: string; maxMeters: number | null } {
+  if (rankCode === null) return { label: 'データ欠損', maxMeters: null };
+  if (rankCode === 0) return { label: '浸水想定区域外', maxMeters: 0 };
   if (rankCode === 1) {
     return isHighTide
       ? { label: '1.0m未満（床下〜1階床上）', maxMeters: 1.0 }
@@ -217,8 +218,15 @@ function toFiniteNumber(val: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function extractBuildingFloodProfile(
-  feature: Cesium.Cesium3DTileFeature
+function toFloodRank(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !value.trim()) return null;
+  const rank = toFiniteNumber(value);
+  return rank !== null && Number.isInteger(rank) && rank >= 0 ? rank : null;
+}
+
+export function extractBuildingFloodProfile(
+  feature: Pick<Cesium.Cesium3DTileFeature, 'getProperty'>
 ): BuildingFloodProfile | undefined {
   const height =
     toFiniteNumber(feature.getProperty('計測高さ')) ??
@@ -237,25 +245,29 @@ function extractBuildingFloodProfile(
   const kHtd =
     '高潮浸水想定_東京都高潮浸水想定区域図（令和6年12月19日）_浸水ランクコード';
 
-  const rJonan = toFiniteNumber(feature.getProperty(kJonan)) ?? 0;
-  const rMeguro = toFiniteNumber(feature.getProperty(kMeguro)) ?? 0;
-  const rTamagawa = toFiniteNumber(feature.getProperty(kTamagawa)) ?? 0;
-  const rHtd = toFiniteNumber(feature.getProperty(kHtd)) ?? 0;
+  const rJonan = toFloodRank(feature.getProperty(kJonan));
+  const rMeguro = toFloodRank(feature.getProperty(kMeguro));
+  const rTamagawa = toFloodRank(feature.getProperty(kTamagawa));
+  const rHtd = toFloodRank(feature.getProperty(kHtd));
 
   // 建物高さも浸水ランク属性もない3D地物（洪水ポリゴン単体など）は対象外
-  if (height === null && rawStories === null && rJonan === 0 && rMeguro === 0 && rTamagawa === 0 && rHtd === 0) {
+  if (height === null && rawStories === null &&
+      [rJonan, rMeguro, rTamagawa, rHtd].every((rank) => rank === null)) {
     return undefined;
   }
 
-  let floodRankCode = 0;
-  let floodSourceLabel = '浸水想定区域外';
-  const candidates: Array<{ rank: number; label: string }> = [
+  const candidates = [
     { rank: rMeguro, label: '目黒川・立会川等 L2想定' },
     { rank: rJonan, label: '城南地区河川流域 L2想定' },
     { rank: rTamagawa, label: '多摩川水系 L2想定' },
   ];
+  // 区域外はすべての対象河川に明示的な 0 がある場合だけ。
+  // 一部欠損でも取得済みの浸水ランクは表示する。
+  const floodDataIncomplete = candidates.some(({ rank }) => rank === null);
+  let floodRankCode = floodDataIncomplete ? null : 0;
+  let floodSourceLabel = '河川洪水L2';
   for (const c of candidates) {
-    if (c.rank > floodRankCode) {
+    if (c.rank !== null && c.rank > (floodRankCode ?? 0)) {
       floodRankCode = c.rank;
       floodSourceLabel = c.label;
     }
@@ -275,11 +287,10 @@ function extractBuildingFloodProfile(
     buildingHeightMeters: height,
     storiesAboveGround,
     storiesEstimated,
-    floodRankCode,
     floodDepthLabel: floodMeta.label,
     floodMaxMeters: floodMeta.maxMeters,
     floodSourceLabel,
-    highTideRankCode: rHtd,
+    floodDataIncomplete,
     highTideDepthLabel: htdMeta.label,
     highTideMaxMeters: htdMeta.maxMeters,
   };

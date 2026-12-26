@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { SHINAGAWA_HAZARD_MAP_URL } from '../../config/appConfig';
 import type { BuildingFloodProfile } from '../../core/types';
 import type { VerticalEvacVisualState } from '../../core/verticalEvacRenderer';
 
@@ -40,7 +41,9 @@ export function VerticalEvacPanel({
   onOpenSubsidyDiagnosis,
 }: VerticalEvacPanelProps) {
   const defaultHazard: 'flood' | 'hightide' =
-    profile.highTideMaxMeters > profile.floodMaxMeters ? 'hightide' : 'flood';
+    (profile.highTideMaxMeters ?? -1) > (profile.floodMaxMeters ?? -1)
+      ? 'hightide'
+      : 'flood';
   const maxFloor = Math.min(45, Math.max(2, profile.storiesAboveGround ?? 5));
 
   const [hazardType, setHazardType] = useState<'flood' | 'hightide'>(
@@ -53,15 +56,13 @@ export function VerticalEvacPanel({
 
   // 別建物を選択したら初期化
   useEffect(() => {
-    const nextDefault: 'flood' | 'hightide' =
-      profile.highTideMaxMeters > profile.floodMaxMeters ? 'hightide' : 'flood';
-    setHazardType(nextDefault);
+    setHazardType(defaultHazard);
     setFloor(1);
     setAnimating(false);
     setCurrentDepth(null);
     setVisualActive(false);
     onClearVisual();
-  }, [position.longitude, position.latitude, profile, onClearVisual]);
+  }, [position.longitude, position.latitude, profile, defaultHazard, onClearVisual]);
 
   const targetDepth =
     hazardType === 'hightide'
@@ -72,23 +73,23 @@ export function VerticalEvacPanel({
       ? profile.highTideDepthLabel
       : profile.floodDepthLabel;
   const floorHeight = estimateFloorElevation(floor);
-  const isSubmerged = targetDepth > 0 && targetDepth >= floorHeight;
-  const isHighFloorIsolationRisk = !isSubmerged && targetDepth > 0 && floor >= 4;
+  const hasFloodDepth = targetDepth !== null && targetDepth > 0;
+  const isSubmerged = hasFloodDepth && targetDepth >= floorHeight;
+  const isHighFloorIsolationRisk = !isSubmerged && hasFloodDepth && floor >= 4;
   const safeMinFloor =
-    targetDepth > 0 ? Math.ceil((targetDepth - 0.5) / 3.0) + 1 : 1;
+    hasFloodDepth ? Math.ceil((targetDepth - 0.5) / 3.0) + 1 : 1;
   const canVerticalEvacInBuilding =
     profile.storiesAboveGround !== null &&
     profile.storiesAboveGround >= safeMinFloor;
 
-  const buildVisualState = (depthOverride?: number): VerticalEvacVisualState => {
-    const d = depthOverride ?? targetDepth;
+  const buildVisualState = (depth: number): VerticalEvacVisualState => {
     return {
       longitude: position.longitude,
       latitude: position.latitude,
-      waterDepthMeters: d,
+      waterDepthMeters: depth,
       floorHeightMeters: floorHeight,
       floorNumber: floor,
-      isSubmerged: d > 0 && d >= floorHeight,
+      isSubmerged: depth > 0 && depth >= floorHeight,
       hazardType,
     };
   };
@@ -104,6 +105,10 @@ export function VerticalEvacPanel({
         nextHazard === 'hightide'
           ? profile.highTideMaxMeters
           : profile.floodMaxMeters;
+      if (nextDepth === null || animating) {
+        handleClear();
+        return;
+      }
       const nextFloorH = estimateFloorElevation(nextFloor);
       onRenderVisual({
         longitude: position.longitude,
@@ -119,7 +124,8 @@ export function VerticalEvacPanel({
   };
 
   const handlePlayAnimation = () => {
-    if (targetDepth <= 0) {
+    if (targetDepth === null) return;
+    if (targetDepth === 0) {
       setVisualActive(true);
       onRenderVisual(buildVisualState(0));
       return;
@@ -177,14 +183,14 @@ export function VerticalEvacPanel({
             className={`ve-tab ${hazardType === 'flood' ? 'is-active' : ''}`}
             onClick={() => handleFloorOrHazardChange(floor, 'flood')}
           >
-            洪水L2（{profile.floodMaxMeters > 0 ? `最大${profile.floodMaxMeters}m` : '想定なし'}）
+            洪水L2（{profile.floodMaxMeters ? `最大${profile.floodMaxMeters}m` : profile.floodDepthLabel}）
           </button>
           <button
             type="button"
             className={`ve-tab ${hazardType === 'hightide' ? 'is-active' : ''}`}
             onClick={() => handleFloorOrHazardChange(floor, 'hightide')}
           >
-            高潮R6（{profile.highTideMaxMeters > 0 ? `最大${profile.highTideMaxMeters}m` : '想定なし'}）
+            高潮R6（{profile.highTideMaxMeters ? `最大${profile.highTideMaxMeters}m` : profile.highTideDepthLabel}）
           </button>
         </div>
 
@@ -204,41 +210,63 @@ export function VerticalEvacPanel({
           />
         </label>
 
-        <div className="ve-action-row">
-          <button
-            type="button"
-            className="ve-play-btn"
-            onClick={handlePlayAnimation}
-            disabled={animating}
-          >
-            <Play size={13} />
-            <span>
-              {animating
-                ? `3D水位上昇中 (${(currentDepth ?? 0).toFixed(1)}m)`
-                : targetDepth > 0
-                ? '3D浸水シミュレーション再生'
-                : '3D居住階マーカーを表示'}
-            </span>
-          </button>
-          {visualActive && (
+        {targetDepth !== null && (
+          <div className="ve-action-row">
             <button
               type="button"
-              className="ve-clear-btn"
-              onClick={handleClear}
-              title="3D水面シミュレーション表示を消去"
+              className="ve-play-btn"
+              onClick={handlePlayAnimation}
+              disabled={animating}
             >
-              <RotateCcw size={13} />
+              <Play size={13} />
+              <span>
+                {animating
+                  ? `3D水位上昇中 (${(currentDepth ?? 0).toFixed(1)}m)`
+                  : hasFloodDepth
+                  ? '3D浸水シミュレーション再生'
+                  : '3D居住階マーカーを表示'}
+              </span>
             </button>
-          )}
-        </div>
+            {visualActive && (
+              <button
+                type="button"
+                className="ve-clear-btn"
+                onClick={handleClear}
+                title="3D水面シミュレーション表示を消去"
+              >
+                <RotateCcw size={13} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 判定結果バナー */}
-      {targetDepth <= 0 ? (
+      {hazardType === 'flood' && hasFloodDepth && profile.floodDataIncomplete && (
+        <div className="ve-verdict is-caution">
+          <AlertTriangle size={15} />
+          <div>一部の河川のデータが欠損しています。以下の浸水深は確認できたデータの範囲です。</div>
+        </div>
+      )}
+      {targetDepth === null ? (
+        <div className="ve-verdict is-caution">
+          <AlertTriangle size={15} />
+          <div>
+            <strong>浸水データ欠損のため判定できません</strong>
+            <p>
+              想定区域と浸水深は
+              <a href={SHINAGAWA_HAZARD_MAP_URL} target="_blank" rel="noreferrer">
+                品川区公式ハザードマップ
+              </a>
+              でご確認ください。
+            </p>
+          </div>
+        </div>
+      ) : targetDepth === 0 ? (
         <div className="ve-verdict is-safe">
           <CheckCircle2 size={15} />
           <div>
-            <strong>PLATEAU公式データ上、{hazardType === 'hightide' ? '高潮' : '河川洪水L2'}の浸水想定はありません</strong>
+            <strong>PLATEAU公式データ上、{hazardType === 'hightide' ? '高潮' : '河川洪水L2'}の浸水想定区域外です</strong>
             <p>
               ただし局地的な豪雨による「内水氾濫（雨水出水）」は別途、品川区公式ハザードマップもご確認ください。
             </p>
@@ -284,7 +312,7 @@ export function VerticalEvacPanel({
         </div>
       )}
 
-      {targetDepth > 0 && (
+      {hasFloodDepth && (
         <div className="ve-subsidy-hint">
           <span>
             💡 浸水想定区域の建物は品川区「止水板設置等助成（個人上限100万円・法人上限150万円）」等の対象になる場合があります。

@@ -3819,6 +3819,11 @@ a:focus-visible {
   color: #166534;
 }
 
+.jma-live-banner.is-unavailable {
+  background: #f1f5f9;
+  color: #334155;
+}
+
 .jma-live-banner.is-advisory {
   background: #fefce8;
   color: #854d0e;
@@ -3843,9 +3848,8 @@ a:focus-visible {
 }
 
 .jma-live-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .prep-text-input {
