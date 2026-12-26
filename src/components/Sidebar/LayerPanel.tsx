@@ -46,6 +46,7 @@ import type { User } from 'firebase/auth';
 import type { SyncStatus } from '../../core/firebaseSync';
 import {
   fetchShinagawaJmaWarnings,
+  JMA_SHINAGAWA_PAGE_URL,
   type ShinagawaJmaAlertState,
 } from '../../core/jmaWarningService';
 import { LOCALE_OPTIONS, RubyText, useI18n } from '../../core/i18n';
@@ -220,7 +221,7 @@ export function LayerPanel({
   useEffect(() => {
     let active = true;
     void fetchShinagawaJmaWarnings().then((state) => {
-      if (active && state) setJmaAlert(state);
+      if (active) setJmaAlert(state);
     });
     return () => {
       active = false;
@@ -499,15 +500,17 @@ export function LayerPanel({
 
       {jmaAlert && (
         <a
-          href={jmaAlert.officialUrl}
+          href={JMA_SHINAGAWA_PAGE_URL}
           target="_blank"
           rel="noreferrer"
-          className={`jma-live-banner is-${jmaAlert.highestSeverity}`}
+          className={`jma-live-banner is-${jmaAlert.status === 'unavailable' ? 'unavailable' : jmaAlert.highestSeverity}`}
           title="気象庁公式 品川区の気象警報・注意報ページを開く"
         >
-          <span className="jma-live-dot" />
-          <span className="jma-live-text">
-            {jmaAlert.items.length === 0 ? (
+          <span className="jma-live-dot" aria-hidden="true" />
+          <span className="jma-live-text" role="status">
+            {jmaAlert.status === 'unavailable' ? (
+              <RubyText text={t('jmaUnavailable')} />
+            ) : jmaAlert.items.length === 0 ? (
               <RubyText text={t('jmaNone')} />
             ) : (
               <RubyText

@@ -145,13 +145,12 @@ export interface BuildingFloodProfile {
   buildingHeightMeters: number | null;
   storiesAboveGround: number | null;
   storiesEstimated: boolean;
-  floodRankCode: number;
   floodDepthLabel: string;
-  floodMaxMeters: number;
+  floodMaxMeters: number | null;
   floodSourceLabel: string;
-  highTideRankCode: number;
+  floodDataIncomplete: boolean;
   highTideDepthLabel: string;
-  highTideMaxMeters: number;
+  highTideMaxMeters: number | null;
 }
 
 export interface PickedFeatureInfo {

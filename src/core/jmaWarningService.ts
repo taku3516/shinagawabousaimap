@@ -12,12 +12,14 @@ export interface JmaActiveWarning {
   status: string;
 }
 
-export interface ShinagawaJmaAlertState {
-  reportDatetime: string;
-  highestSeverity: JmaAlertSeverity;
-  items: JmaActiveWarning[];
-  officialUrl: string;
-}
+export type ShinagawaJmaAlertState =
+  | {
+      status: 'available';
+      reportDatetime: string;
+      highestSeverity: JmaAlertSeverity;
+      items: JmaActiveWarning[];
+    }
+  | { status: 'unavailable' };
 
 const JMA_WARNING_CODE_MAP: Record<
   string,
@@ -63,44 +65,47 @@ const SEVERITY_ORDER: Record<JmaAlertSeverity, number> = {
 
 const JMA_TOKYO_WARNING_URL =
   'https://www.jma.go.jp/bosai/warning/data/warning/130000.json';
-const JMA_SHINAGAWA_PAGE_URL =
+export const JMA_SHINAGAWA_PAGE_URL =
   'https://www.jma.go.jp/bosai/warning/#area_type=class20s&area_code=1310900';
 
-export async function fetchShinagawaJmaWarnings(): Promise<ShinagawaJmaAlertState | null> {
+export async function fetchShinagawaJmaWarnings(): Promise<ShinagawaJmaAlertState> {
   try {
-    const res = await fetch(JMA_TOKYO_WARNING_URL, { cache: 'no-store' });
-    if (!res.ok) return null;
+    const res = await fetch(JMA_TOKYO_WARNING_URL, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return { status: 'unavailable' };
     const data = (await res.json()) as {
       reportDatetime?: string;
       areaTypes?: Array<{
         areas?: Array<{
           code?: string;
-          warnings?: Array<{ code?: string; status?: string }>;
+          warnings?: unknown;
         }>;
       }>;
     };
 
-    const area = data.areaTypes?.[1]?.areas?.find((a) => a.code === '1310900');
-    const rawWarnings = area?.warnings ?? [];
+    const area = data.areaTypes
+      ?.flatMap((areaType) => areaType.areas ?? [])
+      .find((area) => area.code === '1310900');
+    if (!Array.isArray(area?.warnings)) return { status: 'unavailable' };
 
     const items: JmaActiveWarning[] = [];
     let highest: JmaAlertSeverity = 'none';
 
-    for (const w of rawWarnings) {
-      const status = String(w.status ?? '');
-      if (
-        !w.code ||
-        status === '解除' ||
-        status === '発表警報・注意報はなし'
-      ) {
-        continue;
+    for (const warning of area.warnings) {
+      const { code, status } = warning ?? {};
+      if (status === '解除' || status === '発表警報・注意報はなし') continue;
+      if (typeof code !== 'string' || !code.trim() ||
+          typeof status !== 'string' || !status.trim()) {
+        return { status: 'unavailable' };
       }
-      const meta = JMA_WARNING_CODE_MAP[w.code] ?? {
-        label: `気象情報(${w.code})`,
+      const meta = JMA_WARNING_CODE_MAP[code] ?? {
+        label: `気象情報(${code})`,
         severity: 'advisory' as JmaAlertSeverity,
       };
       items.push({
-        code: w.code,
+        code,
         label: meta.label,
         severity: meta.severity,
         status,
@@ -111,12 +116,12 @@ export async function fetchShinagawaJmaWarnings(): Promise<ShinagawaJmaAlertStat
     }
 
     return {
+      status: 'available',
       reportDatetime: data.reportDatetime ?? '',
       highestSeverity: highest,
       items,
-      officialUrl: JMA_SHINAGAWA_PAGE_URL,
     };
   } catch {
-    return null;
+    return { status: 'unavailable' };
   }
 }

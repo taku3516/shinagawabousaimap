@@ -246,6 +246,9 @@ export const BASE_MAP_OPTIONS: BaseMapOption[] = [
 /**
  * 公式参照リンク（依頼記載の品川区・東京都公式ポータル）
  */
+export const SHINAGAWA_HAZARD_MAP_URL =
+  'https://www.city.shinagawa.tokyo.jp/bosai/bosai/1009491/1003346/1003349.html';
+
 export const OFFICIAL_REFERENCES = [
   {
     title: '品川区防災マップ',
@@ -254,7 +257,7 @@ export const OFFICIAL_REFERENCES = [
   },
   {
     title: '品川区水害ハザードマップ（浸水・高潮）',
-    url: 'https://www.city.shinagawa.tokyo.jp/bosai/bosai/1009491/1003346/1003349.html',
+    url: SHINAGAWA_HAZARD_MAP_URL,
     note: '河川洪水・内水氾濫・高潮浸水想定の詳細情報',
   },
   {
