@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react';
 import cesium from 'vite-plugin-cesium';
 
 export default defineConfig(({ mode }) => ({
-  base: mode === 'development' ? '/' : '/shinagawabousaimap/',
+  base:
+    mode === 'development' || process.env.WORKERS_CI === '1'
+      ? '/'
+      : '/shinagawabousaimap/',
   plugins: [react(), cesium()],
   build: {
     rollupOptions: {
