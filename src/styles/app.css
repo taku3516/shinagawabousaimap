@@ -4910,3 +4910,60 @@ input {
     grid-template-columns: 1fr;
   }
 }
+
+/* スクロール領域の枠。スマホでは無いものとして扱い、パネル全体をスクロールする */
+.sidebar-scroll {
+  display: contents;
+}
+
+@media (max-width: 768px) {
+  .sidebar-scroll > * {
+    flex-shrink: 0 !important;
+  }
+}
+
+/* PC：上の操作欄は固定し、下だけをスクロール */
+@media (min-width: 769px) {
+  .layer-sidebar > * {
+    flex-shrink: 0;
+  }
+
+  .layer-sidebar > .sidebar-scroll {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .sidebar-scroll > * {
+    flex: 0 0 auto;
+  }
+
+  .sidebar-scroll > .chokai-directory-panel {
+    flex: 1 0 auto;
+  }
+
+  .sidebar-scroll .layer-list {
+    flex: 1 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+}
+
+/* PC：高さが足りないときはパネル全体をスクロール */
+@media (min-width: 769px) and (max-height: 620px) {
+  .layer-sidebar {
+    overflow-y: auto;
+  }
+
+  .layer-sidebar > .sidebar-scroll {
+    display: contents;
+  }
+
+  .layer-sidebar .sidebar-brand-bar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+}
