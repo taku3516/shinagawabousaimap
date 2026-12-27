@@ -21,9 +21,48 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <title>品川区 3D防災マップ | Shinagawa 3D Hazard & Disaster Viewer</title>
+    <style>
+      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; font-family: system-ui, sans-serif; color: #1a1a1c; background: #fff; }
+      #boot p { margin: 0; }
+      .boot-spinner { width: 40px; height: 40px; border: 4px solid #d9ddf0; border-top-color: #0017c1; border-radius: 50%; animation: boot-spin 1s linear infinite; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      #boot-retry { margin-top: 8px; padding: 10px 20px; font: inherit; color: #fff; background: #0017c1; border: 0; border-radius: 6px; }
+      #boot-retry[hidden], .boot-spinner[hidden] { display: none; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" role="status">
+        <div id="boot-spinner" class="boot-spinner" aria-hidden="true"></div>
+        <p>品川区 3D防災マップ</p>
+        <p id="boot-message">地図を読み込んでいます…</p>
+        <button id="boot-retry" type="button" onclick="location.reload()" hidden>再読み込み</button>
+        <noscript><p>このマップの表示には JavaScript が必要です。</p></noscript>
+      </div>
+    </div>
+    <script id="boot-guard">
+      // 読み込みの失敗や遅れを知らせる（React が起動すると #root ごと置き換わる）
+      (function () {
+        var failed = false;
+        function show(text) {
+          var message = document.getElementById('boot-message');
+          var retry = document.getElementById('boot-retry');
+          if (!message || !retry) return;
+          message.textContent = text;
+          retry.hidden = false;
+        }
+        window.addEventListener('error', function (event) {
+          if (!event.target || event.target.tagName !== 'SCRIPT') return;
+          failed = true;
+          var spinner = document.getElementById('boot-spinner');
+          if (spinner) spinner.hidden = true;
+          show('地図を読み込めませんでした。通信状況を確認して、再読み込みしてください。');
+        }, true);
+        setTimeout(function () {
+          if (!failed) show('読み込みに時間がかかっています。このままお待ちいただくか、再読み込みしてください。');
+        }, 20000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
