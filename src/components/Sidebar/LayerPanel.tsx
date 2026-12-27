@@ -671,209 +671,216 @@ export function LayerPanel({
             </div>
           </div>
 
-          <div className="scenario-preset-bar" aria-label="災害シナリオ別おすすめ表示">
-            <div className="scenario-preset-label">
-              <Sparkles size={11} />
-              <span>
-                <RubyText text={t('presetTitle')} />
-              </span>
+          {/* PC ではここから下だけがスクロールする */}
+          <div className="sidebar-scroll">
+            <div className="scenario-preset-bar" aria-label="災害シナリオ別おすすめ表示">
+              <div className="scenario-preset-label">
+                <Sparkles size={11} />
+                <span>
+                  <RubyText text={t('presetTitle')} />
+                </span>
+              </div>
+              <div className="scenario-preset-grid">
+                {SCENARIO_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="scenario-preset-btn"
+                    onClick={() => onApplyScenarioPreset(preset)}
+                    title={preset.description}
+                  >
+                    <RubyText text={tScenario(preset.id, preset.label)} />
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="scenario-preset-grid">
-              {SCENARIO_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className="scenario-preset-btn"
-                  onClick={() => onApplyScenarioPreset(preset)}
-                  title={preset.description}
-                >
-                  <RubyText text={tScenario(preset.id, preset.label)} />
-                </button>
-              ))}
+
+            <div className="sidebar-search">
+              <Search size={14} className="search-icon" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={
+                  layerGroup === 'hazard'
+                    ? t('searchHazard')
+                    : layerGroup === 'spots'
+                    ? t('searchSpots')
+                    : t('searchBoundaries')
+                }
+              />
             </div>
-          </div>
 
-          <div className="sidebar-search">
-            <Search size={14} className="search-icon" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={
-                layerGroup === 'hazard'
-                  ? t('searchHazard')
-                  : layerGroup === 'spots'
-                  ? t('searchSpots')
-                  : t('searchBoundaries')
-              }
-            />
-          </div>
-
-          {layerGroup === 'hazard' && (
-            <div className="category-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedCategory === 'all'}
-                className={`cat-tab ${selectedCategory === 'all' ? 'is-active' : ''}`}
-                onClick={() => setSelectedCategory('all')}
-              >
-                {t('catAll')}
-              </button>
-              {CATEGORY_META.filter(
-                (cat) =>
-                  cat.id === 'water' ||
-                  cat.id === 'earthquake' ||
-                  cat.id === 'landslide'
-              ).map((cat) => (
+            {layerGroup === 'hazard' && (
+              <div className="category-tabs" role="tablist">
                 <button
-                  key={cat.id}
                   type="button"
                   role="tab"
-                  aria-selected={selectedCategory === cat.id}
-                  className={`cat-tab ${selectedCategory === cat.id ? 'is-active' : ''}`}
-                  style={{ '--cat-color': cat.accentColor } as React.CSSProperties}
-                  onClick={() => setSelectedCategory(cat.id)}
+                  aria-selected={selectedCategory === 'all'}
+                  className={`cat-tab ${selectedCategory === 'all' ? 'is-active' : ''}`}
+                  onClick={() => setSelectedCategory('all')}
                 >
-                  <RubyText
-                    text={
-                      cat.id === 'water'
-                        ? t('catWater')
-                        : cat.id === 'earthquake'
-                        ? t('catEarthquake')
-                        : t('catLandslide')
-                    }
-                  />
+                  {t('catAll')}
                 </button>
-              ))}
-            </div>
-          )}
-
-          <div
-            className="layer-bulk-actions"
-            aria-label="レイヤー一括操作"
-          >
-            <div className="bulk-action-group">
-              <button
-                type="button"
-                className="bulk-action-btn"
-                disabled={allFilteredEnabled || filteredIds.length === 0}
-                onClick={() => onSetManyEnabled(filteredIds, true)}
-                title={`表示中の ${filteredIds.length} 件のレイヤーをすべて表示`}
-              >
-                <Eye size={12} />
-                <span>
-                  <RubyText text={t('showAll')} />
-                </span>
-              </button>
-              <button
-                type="button"
-                className="bulk-action-btn"
-                disabled={allFilteredDisabled}
-                onClick={() => onSetManyEnabled(filteredIds, false)}
-                title={`表示中の ${filteredIds.length} 件のレイヤーをすべて非表示`}
-              >
-                <EyeOff size={12} />
-                <span>
-                  <RubyText text={t('hideAll')} />
-                </span>
-              </button>
-            </div>
-            <div className="bulk-action-group">
-              <button
-                type="button"
-                className="bulk-action-btn"
-                disabled={allFilteredExpanded || filteredIds.length === 0}
-                onClick={handleExpandAll}
-                title={`表示中の ${filteredIds.length} 件の詳細パネルをすべて開く`}
-              >
-                <ChevronsDown size={12} />
-                <span>
-                  <RubyText text={t('expandAll')} />
-                </span>
-              </button>
-              <button
-                type="button"
-                className="bulk-action-btn"
-                disabled={allFilteredCollapsed}
-                onClick={handleCollapseAll}
-                title={`表示中の ${filteredIds.length} 件の詳細パネルをすべて閉じる`}
-              >
-                <ChevronsUp size={12} />
-                <span>
-                  <RubyText text={t('collapseAll')} />
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="layer-list">
-            {filteredStates.length === 0 ? (
-              <div className="empty-state">{t('noLayersFound')}</div>
-            ) : (
-              filteredStates.map((state) => (
-                <LayerCard
-                  key={state.id}
-                  state={state}
-                  expanded={expandedIds.has(state.id)}
-                  onToggleExpand={handleToggleExpand}
-                  onToggle={onToggle}
-                  onParamChange={onParamChange}
-                />
-              ))
+                {CATEGORY_META.filter(
+                  (cat) =>
+                    cat.id === 'water' ||
+                    cat.id === 'earthquake' ||
+                    cat.id === 'landslide'
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedCategory === cat.id}
+                    className={`cat-tab ${selectedCategory === cat.id ? 'is-active' : ''}`}
+                    style={{ '--cat-color': cat.accentColor } as React.CSSProperties}
+                    onClick={() => setSelectedCategory(cat.id)}
+                  >
+                    <RubyText
+                      text={
+                        cat.id === 'water'
+                          ? t('catWater')
+                          : cat.id === 'earthquake'
+                          ? t('catEarthquake')
+                          : t('catLandslide')
+                      }
+                    />
+                  </button>
+                ))}
+              </div>
             )}
+
+            <div
+              className="layer-bulk-actions"
+              aria-label="レイヤー一括操作"
+            >
+              <div className="bulk-action-group">
+                <button
+                  type="button"
+                  className="bulk-action-btn"
+                  disabled={allFilteredEnabled || filteredIds.length === 0}
+                  onClick={() => onSetManyEnabled(filteredIds, true)}
+                  title={`表示中の ${filteredIds.length} 件のレイヤーをすべて表示`}
+                >
+                  <Eye size={12} />
+                  <span>
+                    <RubyText text={t('showAll')} />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="bulk-action-btn"
+                  disabled={allFilteredDisabled}
+                  onClick={() => onSetManyEnabled(filteredIds, false)}
+                  title={`表示中の ${filteredIds.length} 件のレイヤーをすべて非表示`}
+                >
+                  <EyeOff size={12} />
+                  <span>
+                    <RubyText text={t('hideAll')} />
+                  </span>
+                </button>
+              </div>
+              <div className="bulk-action-group">
+                <button
+                  type="button"
+                  className="bulk-action-btn"
+                  disabled={allFilteredExpanded || filteredIds.length === 0}
+                  onClick={handleExpandAll}
+                  title={`表示中の ${filteredIds.length} 件の詳細パネルをすべて開く`}
+                >
+                  <ChevronsDown size={12} />
+                  <span>
+                    <RubyText text={t('expandAll')} />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="bulk-action-btn"
+                  disabled={allFilteredCollapsed}
+                  onClick={handleCollapseAll}
+                  title={`表示中の ${filteredIds.length} 件の詳細パネルをすべて閉じる`}
+                >
+                  <ChevronsUp size={12} />
+                  <span>
+                    <RubyText text={t('collapseAll')} />
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="layer-list">
+              {filteredStates.length === 0 ? (
+                <div className="empty-state">{t('noLayersFound')}</div>
+              ) : (
+                filteredStates.map((state) => (
+                  <LayerCard
+                    key={state.id}
+                    state={state}
+                    expanded={expandedIds.has(state.id)}
+                    onToggleExpand={handleToggleExpand}
+                    onToggle={onToggle}
+                    onParamChange={onParamChange}
+                  />
+                ))
+              )}
+            </div>
           </div>
         </>
       ) : panelMode === 'chokai' ? (
-        <ChokaiDirectoryPanel
-          selectedChokaiName={selectedChokaiName}
-          selectedTownName={selectedTownName}
-          onSelectChokai={(rec) => {
-            onSelectChokai(rec);
-            if (window.innerWidth <= 768) {
-              updateCollapsed(true);
-            }
-          }}
-          onDiagnoseChokai={(rec) => {
-            onDiagnoseChokai(rec);
-            if (window.innerWidth <= 768) {
-              updateCollapsed(true);
-            }
-          }}
-          onOpenDrillSheet={onOpenChokaiDrillSheet}
-          onSelectTown={(rec) => {
-            onSelectTown(rec);
-            if (window.innerWidth <= 768) {
-              updateCollapsed(true);
-            }
-          }}
-          onDiagnoseTown={(rec) => {
-            onDiagnoseTown(rec);
-            if (window.innerWidth <= 768) {
-              updateCollapsed(true);
-            }
-          }}
-        />
+        <div className="sidebar-scroll">
+          <ChokaiDirectoryPanel
+            selectedChokaiName={selectedChokaiName}
+            selectedTownName={selectedTownName}
+            onSelectChokai={(rec) => {
+              onSelectChokai(rec);
+              if (window.innerWidth <= 768) {
+                updateCollapsed(true);
+              }
+            }}
+            onDiagnoseChokai={(rec) => {
+              onDiagnoseChokai(rec);
+              if (window.innerWidth <= 768) {
+                updateCollapsed(true);
+              }
+            }}
+            onOpenDrillSheet={onOpenChokaiDrillSheet}
+            onSelectTown={(rec) => {
+              onSelectTown(rec);
+              if (window.innerWidth <= 768) {
+                updateCollapsed(true);
+              }
+            }}
+            onDiagnoseTown={(rec) => {
+              onDiagnoseTown(rec);
+              if (window.innerWidth <= 768) {
+                updateCollapsed(true);
+              }
+            }}
+          />
+        </div>
       ) : (
-        <MyPinsPanel
-          pins={pins}
-          visibilityPrefs={pinVisibilityPrefs}
-          isPinPlacementMode={isPinPlacementMode}
-          pendingCoords={pendingPinCoords}
-          onTogglePlacementMode={onTogglePinPlacementMode}
-          onSelectAddressLocation={onSelectAddressLocation}
-          onCancelPending={onCancelPendingPin}
-          onSavePin={onSavePin}
-          onDeletePin={onDeletePin}
-          onTogglePinVisible={onTogglePinVisible}
-          onSetManyPinsVisible={onSetManyPinsVisible}
-          onToggleTagVisible={onToggleTagVisible}
-          onToggleGlobalVisible={onToggleGlobalPinsVisible}
-          onImportPins={onImportPins}
-          onDiagnosePin={onDiagnosePin}
-          onFocusPin={onFocusPin}
-          onGroundViewPin={onGroundViewPin}
-        />
+        <div className="sidebar-scroll">
+          <MyPinsPanel
+            pins={pins}
+            visibilityPrefs={pinVisibilityPrefs}
+            isPinPlacementMode={isPinPlacementMode}
+            pendingCoords={pendingPinCoords}
+            onTogglePlacementMode={onTogglePinPlacementMode}
+            onSelectAddressLocation={onSelectAddressLocation}
+            onCancelPending={onCancelPendingPin}
+            onSavePin={onSavePin}
+            onDeletePin={onDeletePin}
+            onTogglePinVisible={onTogglePinVisible}
+            onSetManyPinsVisible={onSetManyPinsVisible}
+            onToggleTagVisible={onToggleTagVisible}
+            onToggleGlobalVisible={onToggleGlobalPinsVisible}
+            onImportPins={onImportPins}
+            onDiagnosePin={onDiagnosePin}
+            onFocusPin={onFocusPin}
+            onGroundViewPin={onGroundViewPin}
+          />
+        </div>
       )}
     </aside>
   );
