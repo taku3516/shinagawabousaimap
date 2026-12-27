@@ -1,13 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import cesium from 'vite-plugin-cesium';
+import { deferCesium } from './scripts/defer-cesium.mjs';
 
 export default defineConfig(({ mode }) => ({
   base:
     mode === 'development' || process.env.WORKERS_CI === '1'
       ? '/'
       : '/shinagawabousaimap/',
-  plugins: [react(), cesium()],
+  plugins: [react(), cesium(), deferCesium()],
   build: {
     rollupOptions: {
       output: {
